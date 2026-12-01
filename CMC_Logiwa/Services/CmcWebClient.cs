@@ -40,6 +40,48 @@ namespace CMC_Logiwa.Services
         public bool Cancelled { get; set; }
     }
 
+    /// <summary>One box whose weight and size are not in Logiwa yet (a row of GET /api/cmc/results/unsent).</summary>
+    public sealed class UnsentResultItem : System.ComponentModel.INotifyPropertyChanged
+    {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        private bool _isChecked;
+        /// <summary>Ticked in the End of day lists: the buttons act on the ticked boxes.</summary>
+        public bool IsChecked
+        {
+            get { return _isChecked; }
+            set
+            {
+                if (_isChecked == value) return;
+                _isChecked = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsChecked)));
+            }
+        }
+
+        /// <summary>The web service's key for a box: tracking number and the packing PC's job number.</summary>
+        public string Key => TrackingNumber + "|" + PackJobId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        public long Id { get; set; }
+        public string TrackingNumber { get; set; }
+        public string OrderCode { get; set; }
+        public int PackJobId { get; set; }
+        public int BoxWeightG { get; set; }
+        public int LengthMm { get; set; }
+        public int WidthMm { get; set; }
+        public int HeightMm { get; set; }
+        public DateTime? CompletedAtLocal { get; set; }
+        public string Status { get; set; }
+        public int AttemptCount { get; set; }
+        public string ReasonCode { get; set; }
+        public string Reason { get; set; }
+        public bool RetryMayHelp { get; set; }
+
+        public string CompletedText => CompletedAtLocal.HasValue ? CompletedAtLocal.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string MeasuredText => $"{LengthMm} x {WidthMm} x {HeightMm} mm, {BoxWeightG} g";
+        public string StatusText => Status == "Failed" ? "Gave up" : "Retrying";
+        public string RetryText => RetryMayHelp ? "Yes" : "No";
+    }
+
     public sealed class OutboxResult
     {
         public int PackJobId { get; set; }
@@ -416,6 +458,77 @@ namespace CMC_Logiwa.Services
             // Only a cancel the caller asked for ends the run. A timeout is also an OperationCanceledException: that is "cannot reach".
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex) { throw new CmcWebException("Cannot reach the web service: " + ex.Message, ex, unreachable: true); }
+        }
+
+        /// <summary>
+        /// GET /api/cmc/results/unsent: boxes whose weight and size are not in Logiwa (Pending or Failed) that the machine finished in
+        /// [from, to). The web VM gives the reason in plain words.
+        /// </summary>
+        public async Task<List<UnsentResultItem>> GetUnsentResultsAsync(DateTime? fromLocal, DateTime? toLocalExclusive, CancellationToken ct)
+        {
+            var q = new List<string> { "limit=2000" };
+            if (fromLocal.HasValue) q.Add("from=" + Uri.EscapeDataString(new DateTimeOffset(fromLocal.Value).ToString("o")));
+            if (toLocalExclusive.HasValue) q.Add("to=" + Uri.EscapeDataString(new DateTimeOffset(toLocalExclusive.Value).ToString("o")));
+            string body = await SendAsync(() => _http.GetAsync("api/cmc/results/unsent?" + string.Join("&", q), ct), "unsent results", ct);
+
+            try
+            {
+                var list = new List<UnsentResultItem>();
+                JObject root;
+                using (var reader = new JsonTextReader(new System.IO.StringReader(body)) { DateParseHandling = DateParseHandling.None })
+                    root = JObject.Load(reader);
+
+                foreach (JObject o in (JArray)root["results"] ?? new JArray())
+                {
+                    DateTimeOffset completed;
+                    DateTimeOffset.TryParse(o.Value<string>("completedAt"), System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out completed);
+                    list.Add(new UnsentResultItem
+                    {
+                        Id = o.Value<long>("id"),
+                        TrackingNumber = o.Value<string>("trackingNumber"),
+                        OrderCode = o.Value<string>("orderCode"),
+                        PackJobId = o.Value<int?>("packJobId") ?? 0,
+                        BoxWeightG = o.Value<int?>("boxWeightG") ?? 0,
+                        LengthMm = o.Value<int?>("lengthMm") ?? 0,
+                        WidthMm = o.Value<int?>("widthMm") ?? 0,
+                        HeightMm = o.Value<int?>("heightMm") ?? 0,
+                        CompletedAtLocal = completed == default(DateTimeOffset) ? (DateTime?)null : completed.LocalDateTime,
+                        Status = o.Value<string>("status"),
+                        AttemptCount = o.Value<int?>("attemptCount") ?? 0,
+                        ReasonCode = o.Value<string>("reasonCode"),
+                        Reason = o.Value<string>("reason"),
+                        RetryMayHelp = o.Value<bool?>("retryMayHelp") ?? true
+                    });
+                }
+                return list;
+            }
+            catch (Exception ex) when (ex is JsonException || ex is InvalidCastException)
+            {
+                throw new CmcWebException("The web service answered, but not with an unsent results list. Is the web VM updated?", ex);
+            }
+        }
+
+        /// <summary>POST /api/cmc/results/retry: queues these results again (null ids = every unsent one). Returns how many were queued.</summary>
+        public async Task<int> RetryResultsAsync(IEnumerable<long> ids, CancellationToken ct)
+        {
+            string json = JsonConvert.SerializeObject(ids == null ? (object)new { all = true } : new { ids = ids.ToArray() });
+            string body;
+            try
+            {
+                using (var content = new StringContent(json, Encoding.UTF8, "application/json"))
+                using (var resp = await _http.PostAsync("api/cmc/results/retry", content, ct).ConfigureAwait(false))
+                {
+                    if (!resp.IsSuccessStatusCode) throw new CmcWebException(Describe(resp.StatusCode));
+                    body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }
+            }
+            catch (CmcWebException) { throw; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) { throw new CmcWebException("Cannot reach the web service: " + ex.Message, ex, unreachable: true); }
+
+            try { return JObject.Parse(body).Value<int?>("queued") ?? 0; }
+            catch (JsonException ex) { throw new CmcWebException("The web service answered, but not with a queued count.", ex); }
         }
 
         private static string Describe(HttpStatusCode code)

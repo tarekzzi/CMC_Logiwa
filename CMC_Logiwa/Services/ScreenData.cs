@@ -513,6 +513,33 @@ namespace CMC_Logiwa.Services
             return list;
         }
 
+        // ---- End of day tab: boxes the operator chose to ignore (db\015_ignored_results_dev.sql) ----
+
+        /// <summary>The boxes marked as ignored, as "trackingNumber|packJobId".</summary>
+        public static HashSet<string> GetIgnoredKeys()
+        {
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_Ignored_List", new Dictionary<string, object>());
+            var set = new HashSet<string>(StringComparer.Ordinal);
+            foreach (DataRow r in dt.Rows)
+                set.Add(IgnoreKey(Str(r, "TrackingNumber"), Int(r, "PackJobID")));
+            return set;
+        }
+
+        public static string IgnoreKey(string trackingNumber, int packJobId) => trackingNumber + "|" + packJobId.ToString(CultureInfo.InvariantCulture);
+
+        private static string IgnoreJson(IEnumerable<KeyValuePair<string, int>> items)
+        {
+            var arr = new List<object>();
+            foreach (var kv in items) arr.Add(new { t = kv.Key, p = kv.Value });
+            return Newtonsoft.Json.JsonConvert.SerializeObject(arr);
+        }
+
+        public static void AddIgnored(IEnumerable<KeyValuePair<string, int>> items, string user) =>
+            new SQLManager().ExecuteStoredProcedure("dbo.sp_Ignored_Add", new Dictionary<string, object> { { "@Items", IgnoreJson(items) }, { "@User", user } });
+
+        public static void RemoveIgnored(IEnumerable<KeyValuePair<string, int>> items) =>
+            new SQLManager().ExecuteStoredProcedure("dbo.sp_Ignored_Remove", new Dictionary<string, object> { { "@Items", IgnoreJson(items) } });
+
         private static DateTime? NullableTime(DataRow r, string col) => r.Table.Columns.Contains(col) && r[col] != DBNull.Value ? Convert.ToDateTime(r[col]) : (DateTime?)null;
         private static string Str(DataRow r, string col) => r[col] == DBNull.Value ? "" : r[col].ToString();
         private static int Int(DataRow r, string col) => r[col] == DBNull.Value ? 0 : Convert.ToInt32(r[col], CultureInfo.InvariantCulture);

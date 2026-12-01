@@ -279,6 +279,10 @@
             <local:ErrorsView x:Name="errors" />
           </TabItem>
 
+          <TabItem Header="End of day">
+            <local:EndOfDayView x:Name="endOfDay" />
+          </TabItem>
+
           <TabItem Header="History">
             <local:HistoryView x:Name="history" />
           </TabItem>

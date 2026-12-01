@@ -1,0 +1,180 @@
+<UserControl x:Class="CMC_Logiwa.EndOfDayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="WrapCell" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="CheckCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+            <Setter Property="Padding" Value="0,6" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SmallButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border Style="{StaticResource Card}" Padding="0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="1.2*" MinHeight="150" />
+                <RowDefinition Height="1.2*" MinHeight="150" />
+                <RowDefinition Height="0.8*" MinHeight="130" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Orders of today in numbers + refresh -->
+            <Grid Grid.Row="0" Margin="20,14,20,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock x:Name="lblOrders" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" />
+                    <TextBlock x:Name="lblBoxes" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button x:Name="btnRefresh" Grid.Column="1" Content="_Refresh" Style="{StaticResource PrimaryButton}" MinWidth="100" MinHeight="38"
+                        Margin="14,0,0,0" VerticalAlignment="Top" Click="btnRefresh_Click" />
+            </Grid>
+
+            <!-- TODAY -->
+            <Border Grid.Row="1" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,8,20,8">
+                        <TextBlock x:Name="lblTodayTitle" Style="{StaticResource SectionTitle}" Text="Today" MinWidth="230" />
+                        <Button x:Name="btnTodayAll" Style="{StaticResource SmallButton}" Content="Select all" Click="SelectAll_Click" Tag="today" />
+                        <Button x:Name="btnTodayNone" Style="{StaticResource SmallButton}" Content="Select none" Click="SelectNone_Click" Tag="today" />
+                        <Button x:Name="btnTodaySend" Style="{StaticResource SmallButton}" Content="Send again" IsEnabled="False" Click="SendAgain_Click" Tag="today"
+                                ToolTip="Writes the ticked boxes to Logiwa again." />
+                        <Button x:Name="btnTodayIgnore" Style="{StaticResource SmallButton}" Content="Ignore" IsEnabled="False" Click="Ignore_Click" Tag="today"
+                                ToolTip="Moves the ticked boxes to the Ignored list below." />
+                    </StackPanel>
+                    <Grid Grid.Row="1">
+                        <DataGrid x:Name="gridToday" VerticalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="46" CellStyle="{StaticResource CheckCell}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" MinWidth="20" Click="RowCheck_Click" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Packed (local)" Binding="{Binding CompletedText}" Width="125" />
+                                <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="160" />
+                                <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="190" />
+                                <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="190" />
+                                <DataGridTextColumn Header="State" Binding="{Binding StatusText}" Width="80" />
+                                <DataGridTextColumn Header="Tries" Binding="{Binding AttemptCount}" Width="55" />
+                                <DataGridTextColumn Header="Retry helps?" Binding="{Binding RetryText}" Width="95" />
+                                <DataGridTextColumn Header="Why it is not in Logiwa" Binding="{Binding Reason}" Width="*" MinWidth="300" ElementStyle="{StaticResource WrapCell}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="lblTodayEmpty" Style="{StaticResource MutedText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- OLDER -->
+            <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,8,20,8">
+                        <TextBlock x:Name="lblOlderTitle" Style="{StaticResource SectionTitle}" Text="Older" MinWidth="230" />
+                        <Button x:Name="btnOlderAll" Style="{StaticResource SmallButton}" Content="Select all" Click="SelectAll_Click" Tag="older" />
+                        <Button x:Name="btnOlderNone" Style="{StaticResource SmallButton}" Content="Select none" Click="SelectNone_Click" Tag="older" />
+                        <Button x:Name="btnOlderSend" Style="{StaticResource SmallButton}" Content="Send again" IsEnabled="False" Click="SendAgain_Click" Tag="older"
+                                ToolTip="Writes the ticked boxes to Logiwa again." />
+                        <Button x:Name="btnOlderIgnore" Style="{StaticResource SmallButton}" Content="Ignore" IsEnabled="False" Click="Ignore_Click" Tag="older"
+                                ToolTip="Moves the ticked boxes to the Ignored list below." />
+                    </StackPanel>
+                    <Grid Grid.Row="1">
+                        <DataGrid x:Name="gridOlder" VerticalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="46" CellStyle="{StaticResource CheckCell}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" MinWidth="20" Click="RowCheck_Click" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Packed (local)" Binding="{Binding CompletedText}" Width="125" />
+                                <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="160" />
+                                <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="190" />
+                                <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="190" />
+                                <DataGridTextColumn Header="State" Binding="{Binding StatusText}" Width="80" />
+                                <DataGridTextColumn Header="Tries" Binding="{Binding AttemptCount}" Width="55" />
+                                <DataGridTextColumn Header="Retry helps?" Binding="{Binding RetryText}" Width="95" />
+                                <DataGridTextColumn Header="Why it is not in Logiwa" Binding="{Binding Reason}" Width="*" MinWidth="300" ElementStyle="{StaticResource WrapCell}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="lblOlderEmpty" Style="{StaticResource MutedText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- IGNORED -->
+            <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,8,20,8">
+                        <TextBlock x:Name="lblIgnoredTitle" Style="{StaticResource SectionTitle}" Text="Ignored" MinWidth="230" />
+                        <Button x:Name="btnIgnoredAll" Style="{StaticResource SmallButton}" Content="Select all" Click="SelectAll_Click" Tag="ignored" />
+                        <Button x:Name="btnIgnoredNone" Style="{StaticResource SmallButton}" Content="Select none" Click="SelectNone_Click" Tag="ignored" />
+                        <Button x:Name="btnIgnoredSend" Style="{StaticResource SmallButton}" Content="Send again" IsEnabled="False" Click="SendAgain_Click" Tag="ignored"
+                                ToolTip="Writes the ticked boxes to Logiwa again." />
+                        <Button x:Name="btnIgnoredBack" Style="{StaticResource SmallButton}" Content="Put back" IsEnabled="False" Click="PutBack_Click" Tag="ignored"
+                                ToolTip="Moves the ticked boxes back to Today or Older." />
+                    </StackPanel>
+                    <Grid Grid.Row="1">
+                        <DataGrid x:Name="gridIgnored" VerticalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="46" CellStyle="{StaticResource CheckCell}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" MinWidth="20" Click="RowCheck_Click" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Packed (local)" Binding="{Binding CompletedText}" Width="125" />
+                                <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="160" />
+                                <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="190" />
+                                <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="190" />
+                                <DataGridTextColumn Header="Why it is not in Logiwa" Binding="{Binding Reason}" Width="*" MinWidth="300" ElementStyle="{StaticResource WrapCell}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="lblIgnoredEmpty" Style="{StaticResource MutedText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Messages -->
+            <Border Grid.Row="4" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Padding="20,10,20,12">
+                <StackPanel>
+                    <TextBlock x:Name="lblStatus" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" />
+                    <TextBlock x:Name="lblAdmin" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>
