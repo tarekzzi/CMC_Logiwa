@@ -19,6 +19,8 @@
     <SolidColorBrush x:Key="DisabledBgBrush" Color="#ECEEF2" />
     <SolidColorBrush x:Key="DisabledTextBrush" Color="#8A93A3" />
     <SolidColorBrush x:Key="DangerBrush" Color="#B91C1C" />
+    <!-- The live (PRO) system: not red (red means an error) and not green (green means OK). -->
+    <SolidColorBrush x:Key="LiveBrush" Color="#6D28D9" />
     <SolidColorBrush x:Key="DangerHoverBrush" Color="#FEE2E2" />
     <SolidColorBrush x:Key="DangerPressedBrush" Color="#FECACA" />
     <SolidColorBrush x:Key="SuccessBrush" Color="#15803D" />

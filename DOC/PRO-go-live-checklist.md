@@ -32,7 +32,7 @@ only configuration differs. Tick the boxes in order. A step marked **(you decide
 
 ## 2. SQL VM: web database `Logiwa_CMC_PRO`
 - [ ] Create database `Logiwa_CMC_PRO` (same collation as DEV).
-- [ ] Run `db\schema.sql` (Integration repo, regenerated 2026-11-18: it now holds all 3 migrations, InitialCreate + AddLabelSyncSeq + AddShipmentResults) on `Logiwa_CMC_PRO` with an admin login: in SSMS open the file, choose `Logiwa_CMC_PRO` in the database drop-down (the script has no USE), run. It is idempotent: it only applies migrations missing from `__EFMigrationsHistory`, so it also updates a PRO database created earlier, and running it twice is harmless. Check: `SELECT MigrationId FROM dbo.__EFMigrationsHistory` shows 3 rows and the table `ShipmentResults` exists.
+- [ ] Run `db\schema.sql` (Integration repo, regenerated after every migration: it holds ALL migrations up to the newest, for example AddOrderClientName on 2026-12-02; the PRO database may be far behind DEV, this one run catches it up) on `Logiwa_CMC_PRO` with an admin login: in SSMS open the file, choose `Logiwa_CMC_PRO` in the database drop-down (the script has no USE), run. It is idempotent: it only applies migrations missing from `__EFMigrationsHistory`, so it also updates a PRO database created earlier, and running it twice is harmless. Check: `SELECT MigrationId FROM dbo.__EFMigrationsHistory` lists every migration in `srcCmcLogiwa.InfrastructurePersistenceMigrations` (the newest last) and the table `ShipmentResults` exists. **Back up the database first** (section 9).
 - [ ] Create login `Logiwa_CMC_app_pro` with a new password, user in `Logiwa_CMC_PRO`, roles `db_datareader` + `db_datawriter` only (the app cannot change the schema).
 - [ ] Put the connection string in the PRO vault (step 3). Write the password only in the vault and your password manager.
 
@@ -88,13 +88,43 @@ On the packing PC, as a SQL sysadmin, from the `CMC_Logiwa\db` folder (the same 
 - [ ] Then release the rest of the orders.
 
 ## 8. Rollback
-- Web VM: re-run `Install.ps1` with the previous tag's zip. The database only ever grows (migrations are additive), so no database rollback is needed.
+- Web VM: re-run `Install.ps1` with the previous tag's zip. The database only ever grows (migrations are additive), so no database rollback is needed (exception: a migration that failed half way: restore the backup taken before it, section 9).
 - Packing PC: reinstall the previous app package. The local scripts only add objects (`CREATE OR ALTER`, `ADD` columns), so the old app keeps working with the newer database.
 - Emergency stop of new orders: unregister or disable the webhook subscription in Logiwa; the packing PC keeps working through what it already has.
 
-## 9. Continuing with DEV after go-live
-1. Develop and test against DEV (sandbox) only.
-2. Database change = a new numbered script in `CMC_Logiwa\db` (for example `008_..._dev.sql`, add it to `$Scripts` in `Install-LocalDb.ps1`); web database change = an EF migration and a regenerated `db\schema.sql`.
-3. When DEV is proven: tag a new version, build the packages once, deploy the same files to PRO, run the same scripts with `-Environment PRO`.
-4. Keep the last good packages next to their tags (rollback in 2 minutes).
-5. Rotate the API keys and the Logiwa token credentials on a schedule; each rotation is a vault change plus a pool recycle.
+## 9. Releasing a DEV-approved change to PRO (the routine, every time)
+Written 2026-12-02. The idea: build once, prove it on DEV, deploy the **same files** to PRO, check it, and keep the way back ready. Nothing is rebuilt for PRO.
+
+**Before (on DEV)**
+1. Develop and test against DEV (sandbox) only. A database change = a new numbered script in `CMC_Logiwa\db` (add it to `$Scripts` in `Install-LocalDb.ps1`); a web database change = an EF migration plus a regenerated `db\schema.sql`.
+2. **Keep every change additive**: add columns, tables and procedures (`CREATE OR ALTER`), never drop or rename in the same release as the code that stops using them. That is what makes "reinstall the old version" a safe rollback.
+3. You test it on DEV and say it works. Only then continue.
+
+**Release**
+4. **Tag** both repos with the date: `git tag release-YYYY-MM-DD` and push the tag (`git -c http.sslBackend=schannel push origin release-YYYY-MM-DD`).
+5. **Build the packages once** from the tagged code: web `deploy\Package.ps1` (writes `deploy\out\cmc-logiwa.zip`), and the app (ClickOnce publish). Write down the SHA-256 of the zip (`Get-FileHash .\cmc-logiwa.zip`). Copy both packages to a folder named after the tag, for example `Releases\release-YYYY-MM-DD\`. Keep at least the last two release folders: the previous one is the rollback.
+6. **Back up the PRO databases** before any database change (web database on the SQL VM, local database on the packing PC): SSMS > right-click the database > Tasks > Back Up (type Full, copy-only, to a folder you will find again) or `BACKUP DATABASE [Logiwa_CMC_PRO] TO DISK = N'<path>\Logiwa_CMC_PRO-before-release-YYYY-MM-DD.bak' WITH COPY_ONLY, COMPRESSION`. Check the .bak file exists and has a size.
+7. **Choose a quiet moment**: the machine idle, no carton on it.
+
+**Deploy to PRO (same order as DEV, always)**
+8. Web database: run the new migration script (`DOC\web-vm-migration-<Name>.sql`) or `db\schema.sql` on `Logiwa_CMC_PRO` (SSMS, the PRO database selected). Must finish without error.
+9. Web VM: `.\Install.ps1 -Environment PRO -Url https://logiwacmc.fulfilmentaustralia.com.au/webhooks/logiwa` with the zip from the release folder. Must report **405**.
+10. Packing PC database: `Install-LocalDb.ps1 -Environment PRO` (safe to re-run).
+11. Packing PC app: install the new ClickOnce build.
+
+**Check (smoke test, about 10 minutes)**
+12. The web VM log folder `C:\inetpub\LogiwaCMC\PRO\logs` has no start-up error, and no 18456 login failures.
+13. The app's message log shows "Web sync OK"; the red PRODUCTION banner shows.
+14. One order: it arrives, its label prints on the machine, the END message is accepted, and the weight and size show in Logiwa.
+15. The dashboard and the Errors tab show nothing unexpected.
+
+**If something is wrong (go back)**
+- Web VM: run `Install.ps1 -Environment PRO` with the zip of the previous release folder. About 2 minutes.
+- Packing PC app: reinstall the previous ClickOnce build. The newer database keeps working with it.
+- A database change that failed half way (not just "unwanted"): restore the .bak from step 6, then reinstall the previous packages.
+- A new order flow that is wrong and must stop at once: disable the webhook subscription in Logiwa (new orders stop; the PC keeps working through what it already has).
+- Write down what happened in the weekly log (`C:\WeeklyReports\logs\Logiwa-CMC.md`).
+
+**Regularly**
+- Rotate the API keys and the Logiwa credentials on a schedule; each rotation is a vault change plus a pool recycle.
+- After a release has run for a few days without problems, delete release folders older than the last two.

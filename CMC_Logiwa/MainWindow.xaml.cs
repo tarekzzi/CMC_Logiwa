@@ -259,7 +259,7 @@ namespace CMC_Logiwa
         {
             if (string.Equals(environmentName, DbSettings.Pro, StringComparison.OrdinalIgnoreCase))
             {
-                envBanner.Background = Res("DangerBrush");
+                envBanner.Background = Res("LiveBrush");   // violet: red would read as an error
                 envBannerText.Foreground = Brushes.White;
                 envBannerText.Text = "PRODUCTION  ·  live orders, real cartons";
                 envBanner.Visibility = Visibility.Visible;
