@@ -167,7 +167,7 @@ namespace CMC_Logiwa
                 }
 
                 string search = txtSearch.Text;
-                string client = cboClient.SelectedIndex > 0 ? cboClient.SelectedItem as string : null;
+                string client = cboClient.SelectedIndex > 0 ? ClientNames.CodeOf(cboClient.SelectedItem as string) : null;
                 string status = cboStatus.SelectedIndex > 0 ? ((ComboBoxItem)cboStatus.SelectedItem).Content.ToString() : null;
                 bool hourly = (to - from).TotalDays <= 2;
                 DateTime seriesTo = hourly && to > now ? new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(1) : to;
@@ -347,7 +347,7 @@ namespace CMC_Logiwa
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
 
             string search = txtSearch.Text;
-            string client = cboClient.SelectedIndex > 0 ? cboClient.SelectedItem as string : null;
+            string client = cboClient.SelectedIndex > 0 ? ClientNames.CodeOf(cboClient.SelectedItem as string) : null;
             string status = cboStatus.SelectedIndex > 0 ? ((ComboBoxItem)cboStatus.SelectedItem).Content.ToString() : null;
 
             btnExport.IsEnabled = false;
@@ -357,11 +357,11 @@ namespace CMC_Logiwa
                 await Task.Run(() =>
                 {
                     var sb = new System.Text.StringBuilder();
-                    sb.AppendLine("Finished,Tracking number,Order,Client,Result,Seconds,Length mm,Width mm,Height mm,Weight g,Machine,Operator,Job");
+                    sb.AppendLine("Finished,Tracking number,Order,Client,Client code,Result,Seconds,Length mm,Width mm,Height mm,Weight g,Machine,Operator,Job");
                     foreach (var r in rows)
                         sb.AppendLine(string.Join(",", new[]
                         {
-                            Csv(r.FinishedText), Csv(r.TrackingNumber), Csv(r.OrderCode), Csv(r.ClientCode), Csv(r.Status),
+                            Csv(r.FinishedText), Csv(r.TrackingNumber), Csv(r.OrderCode), Csv(r.ClientDisplay), Csv(r.ClientCode), Csv(r.Status),
                             Csv(r.DurationSec?.ToString()), Csv(r.LengthMm?.ToString()), Csv(r.WidthMm?.ToString()), Csv(r.HeightMm?.ToString()),
                             Csv(r.WeightG?.ToString()), Csv(r.MachineId), Csv(r.Operator), Csv(r.PackJobId.ToString())
                         }));

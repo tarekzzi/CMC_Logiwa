@@ -25,13 +25,11 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="1.2*" MinHeight="150" />
-                <RowDefinition Height="1.2*" MinHeight="150" />
-                <RowDefinition Height="0.8*" MinHeight="130" />
+                <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Orders of today in numbers + refresh -->
+            <!-- The day in numbers + refresh + export -->
             <Grid Grid.Row="0" Margin="20,14,20,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -39,14 +37,32 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock x:Name="lblOrders" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" />
-                    <TextBlock x:Name="lblBoxes" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock x:Name="lblBoxes" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" />
+                    <TextBlock x:Name="lblTotals" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <StackPanel Orientation="Horizontal">
+                        <Label Content="Client" Target="{Binding ElementName=cboClient}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox x:Name="cboClient" Width="240" SelectionChanged="cboClient_SelectionChanged" />
+                    </StackPanel>
                 </StackPanel>
-                <Button x:Name="btnRefresh" Grid.Column="1" Content="_Refresh" Style="{StaticResource PrimaryButton}" MinWidth="100" MinHeight="38"
-                        Margin="14,0,0,0" VerticalAlignment="Top" Click="btnRefresh_Click" />
+                <StackPanel Grid.Column="1" Orientation="Vertical" VerticalAlignment="Top">
+                    <Button x:Name="btnRefresh" Content="_Refresh" Style="{StaticResource PrimaryButton}" MinWidth="120" MinHeight="38"
+                            Margin="14,0,0,8" Click="btnRefresh_Click" />
+                    <Button x:Name="btnExport" Content="Export CSV..." MinWidth="120" MinHeight="34" Margin="14,0,0,0" Click="btnExport_Click"
+                            ToolTip="Saves the list on the tab you are looking at." />
+                </StackPanel>
             </Grid>
 
+            <TabControl x:Name="tabsEod" Grid.Row="1" Margin="12,0,12,0">
+            <TabItem Header="Weight and size">
+            <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="1.2*" MinHeight="140" />
+                <RowDefinition Height="1.2*" MinHeight="140" />
+                <RowDefinition Height="0.8*" MinHeight="120" />
+            </Grid.RowDefinitions>
+
             <!-- TODAY -->
-            <Border Grid.Row="1" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
+            <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -74,6 +90,7 @@
                                 <DataGridTextColumn Header="Packed (local)" Binding="{Binding CompletedText}" Width="125" />
                                 <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="160" />
                                 <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="190" />
+                                <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
                                 <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="190" />
                                 <DataGridTextColumn Header="State" Binding="{Binding StatusText}" Width="80" />
                                 <DataGridTextColumn Header="Tries" Binding="{Binding AttemptCount}" Width="55" />
@@ -88,7 +105,7 @@
             </Border>
 
             <!-- OLDER -->
-            <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
+            <Border Grid.Row="1" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -116,6 +133,7 @@
                                 <DataGridTextColumn Header="Packed (local)" Binding="{Binding CompletedText}" Width="125" />
                                 <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="160" />
                                 <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="190" />
+                                <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
                                 <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="190" />
                                 <DataGridTextColumn Header="State" Binding="{Binding StatusText}" Width="80" />
                                 <DataGridTextColumn Header="Tries" Binding="{Binding AttemptCount}" Width="55" />
@@ -130,7 +148,7 @@
             </Border>
 
             <!-- IGNORED -->
-            <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
+            <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -158,6 +176,7 @@
                                 <DataGridTextColumn Header="Packed (local)" Binding="{Binding CompletedText}" Width="125" />
                                 <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="160" />
                                 <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="190" />
+                                <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
                                 <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="190" />
                                 <DataGridTextColumn Header="Why it is not in Logiwa" Binding="{Binding Reason}" Width="*" MinWidth="300" ElementStyle="{StaticResource WrapCell}" />
                             </DataGrid.Columns>
@@ -168,8 +187,50 @@
                 </Grid>
             </Border>
 
+            </Grid>
+            </TabItem>
+
+            <TabItem Header="SUCCESS mark">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,8,20,8">
+                        <TextBlock x:Name="lblMarkTitle" Style="{StaticResource SectionTitle}" Text="Packed orders not marked SUCCESS" MinWidth="330" />
+                        <Button x:Name="btnMarkAll" Style="{StaticResource SmallButton}" Content="Select all" Click="MarkSelectAll_Click" />
+                        <Button x:Name="btnMarkNone" Style="{StaticResource SmallButton}" Content="Select none" Click="MarkSelectNone_Click" />
+                        <Button x:Name="btnMarkAgain" Style="{StaticResource SmallButton}" Content="Try marking again" IsEnabled="False" Click="MarkAgain_Click"
+                                ToolTip="Gives the ticked orders their marking attempts back. They are marked when every box is in Logiwa." />
+                    </StackPanel>
+                    <Grid Grid.Row="1">
+                        <DataGrid x:Name="gridMark" VerticalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="46" CellStyle="{StaticResource CheckCell}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" MinWidth="20" Click="MarkRowCheck_Click" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Last packed (local)" Binding="{Binding PackedText}" Width="140" />
+                                <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="190" />
+                                <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
+                                <DataGridTextColumn Header="Boxes" Binding="{Binding BoxesText}" Width="220" />
+                                <DataGridTextColumn Header="State" Binding="{Binding StateText}" Width="80" />
+                                <DataGridTextColumn Header="Tries" Binding="{Binding Attempts}" Width="55" />
+                                <DataGridTextColumn Header="Why it is not marked" Binding="{Binding Reason}" Width="*" MinWidth="300" ElementStyle="{StaticResource WrapCell}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="lblMarkEmpty" Style="{StaticResource MutedText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
+                    </Grid>
+                </Grid>
+            </TabItem>
+            </TabControl>
+
             <!-- Messages -->
-            <Border Grid.Row="4" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Padding="20,10,20,12">
+            <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Padding="20,10,20,12">
                 <StackPanel>
                     <TextBlock x:Name="lblStatus" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" />
                     <TextBlock x:Name="lblAdmin" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" />

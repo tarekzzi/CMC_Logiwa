@@ -32,6 +32,8 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Margin="0,0,14,0">
@@ -49,11 +51,19 @@
                     <DatePicker x:Name="dpTo" Width="150" MinHeight="38" VerticalContentAlignment="Center" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="3" Margin="0,0,10,0" VerticalAlignment="Bottom">
+                <StackPanel Grid.Column="3" Margin="0,0,14,0">
+                    <Label Content="Client" Target="{Binding ElementName=cboClient}" />
+                    <ComboBox x:Name="cboClient" Width="200" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="4" Margin="0,0,10,0" VerticalAlignment="Bottom">
                     <Button x:Name="btnSearch" Content="_Search" Style="{StaticResource PrimaryButton}" MinWidth="100" MinHeight="38" Click="btnSearch_Click" />
                 </StackPanel>
-                <StackPanel Grid.Column="4" VerticalAlignment="Bottom">
+                <StackPanel Grid.Column="5" Margin="0,0,10,0" VerticalAlignment="Bottom">
                     <Button x:Name="btnClear" Content="Clear" MinWidth="80" MinHeight="38" Click="btnClear_Click" />
+                </StackPanel>
+                <StackPanel Grid.Column="6" VerticalAlignment="Bottom">
+                    <Button x:Name="btnExport" Content="Export CSV" MinWidth="100" MinHeight="38" Click="btnExport_Click" />
                 </StackPanel>
             </Grid>
 
@@ -65,6 +75,7 @@
                             <DataGridTextColumn Header="When" Binding="{Binding EventAtText}" Width="150" />
                             <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="170" />
                             <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="90" />
+                            <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
                             <DataGridTextColumn Header="Result" Binding="{Binding Status}" Width="90" ElementStyle="{StaticResource StatusCell}" />
                             <DataGridTextColumn Header="Code" Binding="{Binding EventCode}" Width="60" />
                             <DataGridTextColumn Header="Received (local)" Binding="{Binding ReceivedText}" Width="125" />

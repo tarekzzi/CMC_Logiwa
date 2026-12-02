@@ -74,9 +74,13 @@
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Grid.ColumnSpan="6" Orientation="Horizontal" Margin="0,12,0,0">
-                    <Button x:Name="btnSearch" Content="_Search" Style="{StaticResource PrimaryButton}" MinWidth="100" MinHeight="38" Margin="0,0,10,0" Click="btnSearch_Click" />
-                    <Button x:Name="btnClear" Content="Clear" MinWidth="80" MinHeight="38" Margin="0,0,10,0" Click="btnClear_Click" />
-                    <Button x:Name="btnExport" Content="Export CSV..." MinWidth="110" MinHeight="38" Click="btnExport_Click" />
+                    <StackPanel Margin="0,0,16,0">
+                        <Label Content="Client" Target="{Binding ElementName=cboClient}" />
+                        <ComboBox x:Name="cboClient" Width="220" />
+                    </StackPanel>
+                    <Button x:Name="btnSearch" Content="_Search" Style="{StaticResource PrimaryButton}" MinWidth="100" MinHeight="38" Margin="0,0,10,0" VerticalAlignment="Bottom" Click="btnSearch_Click" />
+                    <Button x:Name="btnClear" Content="Clear" MinWidth="80" MinHeight="38" Margin="0,0,10,0" VerticalAlignment="Bottom" Click="btnClear_Click" />
+                    <Button x:Name="btnExport" Content="Export CSV..." MinWidth="110" MinHeight="38" VerticalAlignment="Bottom" Click="btnExport_Click" />
                 </StackPanel>
             </Grid>
 
@@ -88,7 +92,7 @@
                             <DataGridTextColumn Header="Received (local)" Binding="{Binding ReceivedText}" Width="125" />
                             <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="150" />
                             <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="110" />
-                            <DataGridTextColumn Header="Client" Binding="{Binding ClientCode}" Width="80" />
+                            <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="130" />
                             <DataGridTextColumn Header="Machine result" Binding="{Binding MachineText}" Width="100" />
                             <DataGridTextColumn Header="Logiwa status" Binding="{Binding LogiwaStatus}" Width="110" />
                             <DataGridTextColumn Header="Difference" Binding="{Binding Difference}" Width="*" MinWidth="220" ElementStyle="{StaticResource DiffCell}" />

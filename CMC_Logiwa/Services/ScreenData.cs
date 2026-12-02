@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
+using System.Linq;
+using System.Windows.Controls;
 
 namespace CMC_Logiwa.Services
 {
@@ -73,6 +75,7 @@ namespace CMC_Logiwa.Services
         public string TrackingNumber { get; set; }
         public string OrderCode { get; set; }
         public string ClientCode { get; set; }
+        public string ClientDisplay => ClientNames.Display(ClientCode);
         public string Status { get; set; }
         public DateTime FinishedAt { get; set; }
         public int? DurationSec { get; set; }
@@ -89,6 +92,79 @@ namespace CMC_Logiwa.Services
         public string WeightText => WeightG > 0 ? WeightG + " g" : "";
     }
 
+    /// <summary>
+    /// Client names for the screens (db\016_client_names_dev.sql). The packing PC only ever receives a client CODE (a Logiwa number); the web service also sends the client NAME,
+    /// which is kept in dbo.ClientName. Screens show the name and still filter by the code. A client with no name yet shows its code. Refresh() runs when the Overview loads;
+    /// if script 016 is not installed yet it quietly keeps the codes.
+    /// </summary>
+    public static class ClientNames
+    {
+        private static readonly object Gate = new object();
+        private static Dictionary<string, string> _display = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // code -> shown text
+        private static Dictionary<string, string> _code = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);      // shown text -> code
+
+        public static void Refresh()
+        {
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_Client_Names", null);
+                foreach (DataRow r in dt.Rows)
+                {
+                    string code = (r["ClientCode"] as string ?? "").Trim(), name = (r["ClientName"] as string ?? "").Trim();
+                    if (code.Length > 0 && name.Length > 0) names[code] = name;
+                }
+            }
+            catch (Exception)
+            {
+                return;   // script 016 not installed (or the database is unreachable): keep what we have, the codes show
+            }
+
+            // two clients with the same name stay apart: "Name (code)"
+            var display = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var dup = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var n in names.Values) if (!seen.Add(n)) dup.Add(n);
+            foreach (var kv in names) display[kv.Key] = dup.Contains(kv.Value) ? kv.Value + " (" + kv.Key + ")" : kv.Value;
+            var reverse = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in display) reverse[kv.Value] = kv.Key;
+            lock (Gate) { _display = display; _code = reverse; }
+        }
+
+        /// <summary>The name of the client, or the code when no name is known (or the code is empty).</summary>
+        public static string Display(string code)
+        {
+            if (string.IsNullOrEmpty(code)) return code;
+            lock (Gate) return _display.TryGetValue(code, out string d) ? d : code;
+        }
+
+        /// <summary>Fills a Client drop-down: "All clients" first, then the names. Keeps the chosen client when it is still in the list. Selecting does not fire SelectionChanged handlers.</summary>
+        public static void Fill(ComboBox box, IEnumerable<string> shownNames, Action<bool> suppress = null)
+        {
+            string selected = box.SelectedItem as string;
+            var wanted = new List<string> { AllClients };
+            wanted.AddRange(shownNames);
+            if (box.Items.Cast<object>().Select(o => o.ToString()).SequenceEqual(wanted)) return;
+            suppress?.Invoke(true);
+            box.Items.Clear();
+            foreach (var c in wanted) box.Items.Add(c);
+            box.SelectedItem = selected != null && wanted.Contains(selected) ? selected : AllClients;
+            suppress?.Invoke(false);
+        }
+
+        public const string AllClients = "All clients";
+
+        /// <summary>The client CODE chosen in a drop-down filled by Fill, or null for all clients.</summary>
+        public static string Selected(ComboBox box) => box.SelectedIndex > 0 ? CodeOf(box.SelectedItem as string) : null;
+
+        /// <summary>The code behind a shown name (the filter value); a text that is not a known name is already a code.</summary>
+        public static string CodeOf(string shown)
+        {
+            if (string.IsNullOrEmpty(shown)) return shown;
+            lock (Gate) return _code.TryGetValue(shown, out string c) ? c : shown;
+        }
+    }
+
     /// <summary>The same moment is shown three ways: local time on this PC, UTC, and the time Logiwa recorded (UTC). Blank when unknown (boxes stored before the Logiwa time was kept).</summary>
     public static class TimeText
     {
@@ -101,6 +177,7 @@ namespace CMC_Logiwa.Services
         public string TrackingNumber { get; set; }
         public string OrderCode { get; set; }
         public string ClientCode { get; set; }
+        public string ClientDisplay => ClientNames.Display(ClientCode);
         public DateTime ReceivedAt { get; set; }
         public DateTime? ReceivedUtc { get; set; }
         public DateTime? LogiwaAt { get; set; }
@@ -115,6 +192,8 @@ namespace CMC_Logiwa.Services
         public int PackJobId { get; set; }
         public string TrackingNumber { get; set; }
         public string OrderCode { get; set; }
+        public string ClientCode { get; set; }
+        public string ClientDisplay => ClientNames.Display(ClientCode);
         public string Status { get; set; }
         public DateTime EventAt { get; set; }
         public DateTime? ReceivedAt { get; set; }
@@ -171,6 +250,7 @@ namespace CMC_Logiwa.Services
         public string TrackingNumber { get; set; }
         public string OrderCode { get; set; }
         public string ClientCode { get; set; }
+        public string ClientDisplay => ClientNames.Display(ClientCode);
         public string LocalStatus { get; set; }
         public string MachineResult { get; set; }
         public string LogiwaStatus { get; set; }
@@ -271,14 +351,15 @@ namespace CMC_Logiwa.Services
         /// <param name="search">Part of a tracking number, job number or order code; empty = all.</param>
         /// <param name="fromDay">First day to include (local), or null.</param>
         /// <param name="toDay">Last day to include (local), or null.</param>
-        public static List<ErrorRow> GetErrors(string search, DateTime? fromDay, DateTime? toDay, int max)
+        public static List<ErrorRow> GetErrors(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null)
         {
             DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_Errors", new Dictionary<string, object>
             {
                 { "@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim() },
                 { "@From", fromDay?.Date },
                 { "@To", toDay?.Date.AddDays(1) },      // the procedure takes an exclusive end
-                { "@Max", max }
+                { "@Max", max },
+                { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
             });
 
             var list = new List<ErrorRow>();
@@ -288,6 +369,7 @@ namespace CMC_Logiwa.Services
                     PackJobId = Convert.ToInt32(r["PackJobID"]),
                     TrackingNumber = Str(r, "TrackingNumber"),
                     OrderCode = Str(r, "OrderCode"),
+                    ClientCode = Str(r, "ClientCode"),
                     Status = Str(r, "OrderStatus"),
                     EventAt = Convert.ToDateTime(r["EventAt"]),
                     ReceivedAt = NullableTime(r, "ReceivedAt"),
@@ -311,9 +393,11 @@ namespace CMC_Logiwa.Services
 
         public static List<string> GetDashboardClients()
         {
+            ClientNames.Refresh();
             DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_Dashboard_Clients", null);
             var list = new List<string>();
-            foreach (DataRow r in dt.Rows) list.Add(Str(r, "ClientCode"));
+            foreach (DataRow r in dt.Rows) list.Add(ClientNames.Display(Str(r, "ClientCode")));   // names for the drop-down; the filter turns a name back into its code
+            list.Sort(StringComparer.CurrentCultureIgnoreCase);
             return list;
         }
 
@@ -436,8 +520,9 @@ namespace CMC_Logiwa.Services
 
         /// <param name="machineResult">Completed, Failed, Removed, InProgress or NotPacked; null = all.</param>
         /// <param name="logiwaState">Open, Shipped, Cancelled, OnHold or Unknown; null = all.</param>
-        public static List<HistoryRow> GetHistory(string search, DateTime? fromDay, DateTime? toDay, string machineResult, string logiwaState, bool differencesOnly, int max)
+        public static List<HistoryRow> GetHistory(string search, DateTime? fromDay, DateTime? toDay, string machineResult, string logiwaState, bool differencesOnly, int max, string client = null)
         {
+            ClientNames.Refresh();
             DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_History", new Dictionary<string, object>
             {
                 { "@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim() },
@@ -446,7 +531,8 @@ namespace CMC_Logiwa.Services
                 { "@MachineResult", machineResult },
                 { "@LogiwaState", logiwaState },
                 { "@DiffOnly", differencesOnly },
-                { "@Max", max }
+                { "@Max", max },
+                { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
             });
 
             var list = new List<HistoryRow>();
@@ -479,13 +565,14 @@ namespace CMC_Logiwa.Services
             return list;
         }
 
-        public static HistoryCounts GetHistoryCounts(string search, DateTime? fromDay, DateTime? toDay)
+        public static HistoryCounts GetHistoryCounts(string search, DateTime? fromDay, DateTime? toDay, string client = null)
         {
             DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_History_Counts", new Dictionary<string, object>
             {
                 { "@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim() },
                 { "@From", fromDay?.Date },
-                { "@To", toDay?.Date.AddDays(1) }
+                { "@To", toDay?.Date.AddDays(1) },
+                { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
             });
             var c = new HistoryCounts();
             if (dt.Rows.Count == 0) return c;
@@ -539,6 +626,32 @@ namespace CMC_Logiwa.Services
 
         public static void RemoveIgnored(IEnumerable<KeyValuePair<string, int>> items) =>
             new SQLManager().ExecuteStoredProcedure("dbo.sp_Ignored_Remove", new Dictionary<string, object> { { "@Items", IgnoreJson(items) } });
+
+        /// <summary>The client names for the drop-downs of Errors, History and End of day: every client with a box on this PC.</summary>
+        public static List<string> GetClientChoices()
+        {
+            ClientNames.Refresh();
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_Client_List", null);
+            var list = new List<string>();
+            foreach (DataRow r in dt.Rows) list.Add(ClientNames.Display(Str(r, "ClientCode")));
+            list.Sort(StringComparer.CurrentCultureIgnoreCase);
+            return list;
+        }
+
+        /// <summary>Sets ClientCode on the End of day items from this PC's boxes (matched by order code). An order this PC has never seen keeps an empty client.</summary>
+        public static void AttachClients(IEnumerable<UnsentResultItem> boxes, IEnumerable<UnmarkedOrderItem> orders)
+        {
+            var codes = boxes.Select(b => b.OrderCode).Concat(orders.Select(o => o.OrderCode)).Where(c => !string.IsNullOrEmpty(c)).Distinct(StringComparer.Ordinal).ToList();
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < codes.Count; i += 500)   // pages, so the JSON stays small
+            {
+                string json = Newtonsoft.Json.JsonConvert.SerializeObject(codes.Skip(i).Take(500));
+                DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_Client_ByOrder", new Dictionary<string, object> { { "@Orders", json } });
+                foreach (DataRow r in dt.Rows) map[Str(r, "OrderCode")] = Str(r, "ClientCode");
+            }
+            foreach (var b in boxes) b.ClientCode = b.OrderCode != null && map.TryGetValue(b.OrderCode, out string c1) ? c1 : "";
+            foreach (var o in orders) o.ClientCode = o.OrderCode != null && map.TryGetValue(o.OrderCode, out string c2) ? c2 : "";
+        }
 
         private static DateTime? NullableTime(DataRow r, string col) => r.Table.Columns.Contains(col) && r[col] != DBNull.Value ? Convert.ToDateTime(r[col]) : (DateTime?)null;
         private static string Str(DataRow r, string col) => r[col] == DBNull.Value ? "" : r[col].ToString();

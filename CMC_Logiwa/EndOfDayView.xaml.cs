@@ -21,6 +21,8 @@ namespace CMC_Logiwa
     {
         private bool _loading;
         private bool _busy;
+        private bool _suppress;          // the Client drop-down is being filled: do not reload
+        private bool _clientFiltered;    // a single client is chosen (the web service totals still cover every client)
 
         private List<UnsentResultItem> _all = new List<UnsentResultItem>();
         private HashSet<string> _ignoredKeys = new HashSet<string>();
@@ -41,6 +43,12 @@ namespace CMC_Logiwa
         }
 
         private async void btnRefresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
+
+        private async void cboClient_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_suppress || !IsLoaded) return;
+            await RefreshAsync();
+        }
 
         // ---- the three lists, found by the Tag of the button ----
 
@@ -71,6 +79,7 @@ namespace CMC_Logiwa
             btnOlderIgnore.IsEnabled = admin && _older.Any(i => i.IsChecked);
             btnIgnoredSend.IsEnabled = admin && _ignored.Any(i => i.IsChecked);
             btnIgnoredBack.IsEnabled = admin && _ignored.Any(i => i.IsChecked);
+            btnMarkAgain.IsEnabled = admin && _unmarked.Any(i => i.IsChecked);
             lblAdmin.Text = SessionVariables.IsAdmin ? "" : "Only an administrator can send boxes again, ignore them or put them back.";
         }
 
@@ -88,8 +97,14 @@ namespace CMC_Logiwa
 
             try
             {
+                // Client drop-down (names), then the choice
+                try { ClientNames.Fill(cboClient, await Task.Run(() => ScreenData.GetClientChoices()), s => _suppress = s); }
+                catch (Exception) { }   // script 016 not installed yet: the lists still work without the client filter
+                string client = ClientNames.Selected(cboClient);
+                _clientFiltered = client != null;
+
                 // Orders: local database, always available.
-                HistoryCounts c = await Task.Run(() => ScreenData.GetHistoryCounts(null, today, today));
+                HistoryCounts c = await Task.Run(() => ScreenData.GetHistoryCounts(null, today, today, client));
                 int open = c.NotPacked + c.Failed + c.Removed + c.InProgress;
                 lblOrders.Text = $"Orders today: {c.Total:N0} received, {c.Completed:N0} completed, {open:N0} not completed "
                     + $"({c.NotPacked:N0} not packed, {c.Failed:N0} failed, {c.Removed:N0} removed, {c.InProgress:N0} in progress). The History tab lists them.";
@@ -105,13 +120,41 @@ namespace CMC_Logiwa
 
                 var ignoredTask = Task.Run(() => ScreenData.GetIgnoredKeys());
                 List<UnsentResultItem> items;
+                EndOfDaySummaryItem summary = null;
+                List<UnmarkedOrderItem> unmarked = null;
+                string newPartProblem = null;
                 using (var web = new CmcWebClient(settings))
+                {
                     items = await web.GetUnsentResultsAsync(null, null, CancellationToken.None);
+                    try
+                    {
+                        summary = await web.GetEndOfDaySummaryAsync(today, today.AddDays(1), CancellationToken.None);
+                        unmarked = await web.GetUnmarkedOrdersAsync(CancellationToken.None);
+                    }
+                    catch (CmcWebException ex)
+                    {
+                        newPartProblem = ex.Message;   // for example the web VM does not have the totals yet
+                    }
+                }
                 _ignoredKeys = await ignoredTask;
+
+                // The client of every box / order (this PC knows it by order code), then the chosen client's only.
+                try
+                {
+                    var boxesCopy = items; var ordersCopy = unmarked ?? new List<UnmarkedOrderItem>();
+                    await Task.Run(() => ScreenData.AttachClients(boxesCopy, ordersCopy));
+                }
+                catch (Exception) { }   // script 016 not installed yet: no client names
+                if (client != null)
+                {
+                    items = items.Where(i => string.Equals(i.ClientCode, client, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (unmarked != null) unmarked = unmarked.Where(i => string.Equals(i.ClientCode, client, StringComparison.OrdinalIgnoreCase)).ToList();
+                }
 
                 _all = items;
                 _haveBoxes = true;
                 Repartition();
+                ShowTotals(summary, unmarked, newPartProblem);
             }
             catch (CmcWebException ex)
             {
@@ -173,6 +216,155 @@ namespace CMC_Logiwa
 
             lblStatus.Text = "";
             UpdateButtons();
+        }
+
+        private void ShowTotals(EndOfDaySummaryItem s, List<UnmarkedOrderItem> unmarked, string problem)
+        {
+            Brush muted = (Brush)FindResource("MutedBrush");
+            Brush danger = (Brush)FindResource("DangerBrush");
+
+            if (s == null || unmarked == null)
+            {
+                _unmarked = new List<UnmarkedOrderItem>();
+                gridMark.ItemsSource = _unmarked;
+                lblMarkTitle.Text = "Packed orders not marked SUCCESS";
+                SetEmpty(lblMarkEmpty, false, "");
+                lblTotals.Text = "Totals: not available. " + (problem ?? "");
+                lblTotals.Foreground = danger;
+                UpdateButtons();
+                return;
+            }
+
+            _unmarked = unmarked;
+            gridMark.ItemsSource = _unmarked;
+            lblMarkTitle.Text = $"Packed orders not marked SUCCESS ({_unmarked.Count:N0})";
+            SetEmpty(lblMarkEmpty, _unmarked.Count == 0, "Every packed order is marked SUCCESS in Logiwa.");
+
+            lblTotals.Text = $"Today: {s.BoxesInLogiwa:N0} box(es) in Logiwa, {s.BoxesPending:N0} pending, {s.BoxesFailed:N0} gave up; "
+                + $"{s.OrdersMarked:N0} order(s) marked SUCCESS. Packed orders not marked yet (any day): {s.OrdersNotMarked:N0}."
+                + (_clientFiltered ? " These totals cover all clients; the lists show the chosen client." : "");
+            lblTotals.Foreground = (s.BoxesPending + s.BoxesFailed > 0 || s.OrdersNotMarked > 0) ? danger : muted;
+            UpdateButtons();
+        }
+
+        private List<UnmarkedOrderItem> _unmarked = new List<UnmarkedOrderItem>();
+
+        private void MarkRowCheck_Click(object sender, RoutedEventArgs e) => UpdateButtons();
+
+        private void MarkSelectAll_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (var i in _unmarked) i.IsChecked = true;
+            UpdateButtons();
+        }
+
+        private void MarkSelectNone_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (var i in _unmarked) i.IsChecked = false;
+            UpdateButtons();
+        }
+
+        private async void MarkAgain_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = _unmarked.Where(i => i.IsChecked).ToList();
+            if (selected.Count == 0 || !SessionVariables.IsAdmin) return;
+
+            int notReady = selected.Count(i => i.ReasonCode == "BoxesMissing" || i.ReasonCode == "WeightNotSent");
+            string warn = notReady > 0
+                ? $"\n\n{notReady} of them are waiting for boxes to be packed or for their weight and size to reach Logiwa. They are marked after that, not now."
+                : "";
+            if (MessageBox.Show(Window.GetWindow(this), $"Try marking {selected.Count} order(s) SUCCESS in Logiwa again?{warn}", "Try marking again",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+            _busy = true;
+            UpdateButtons();
+            string message;
+            try
+            {
+                DbSettings settings = DbSettingsStore.Load();
+                if (settings == null || !settings.HasWebService)
+                {
+                    lblStatus.Text = "The web service is not set up on this PC.";
+                    return;
+                }
+
+                int reset;
+                using (var web = new CmcWebClient(settings))
+                    reset = await web.RetryMarkAsync(selected.Select(i => i.OrderId), CancellationToken.None);
+
+                await Task.Delay(TimeSpan.FromSeconds(8));
+                message = $"{reset:N0} order(s) were queued to be marked again. The list shows what is still not marked.";
+            }
+            catch (Exception ex)
+            {
+                lblStatus.Text = "Cannot try again: " + ex.Message;
+                lblStatus.Foreground = (Brush)FindResource("DangerBrush");
+                return;
+            }
+            finally
+            {
+                _busy = false;
+                UpdateButtons();
+            }
+
+            await RefreshAsync();
+            lblStatus.Text = message;
+            lblStatus.Foreground = (Brush)FindResource("MutedBrush");
+        }
+
+        // ---- export ----
+
+        private void btnExport_Click(object sender, RoutedEventArgs e)
+        {
+            bool marks = tabsEod.SelectedIndex == 1;
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = marks ? "Export orders not marked SUCCESS" : "Export boxes not in Logiwa",
+                Filter = "CSV file (*.csv)|*.csv",
+                FileName = (marks ? "CMC-orders-not-marked-" : "CMC-boxes-not-in-Logiwa-") + $"{DateTime.Now:yyyyMMdd-HHmm}.csv"
+            };
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            try
+            {
+                var sb = new System.Text.StringBuilder();
+                if (marks)
+                {
+                    sb.AppendLine("Last packed (local),Order,Client,Client code,Boxes,Packed,In Logiwa,State,Tries,Reason code,Reason");
+                    foreach (var o in _unmarked)
+                        sb.AppendLine(string.Join(",", new[]
+                        {
+                            Csv(o.PackedText), Csv(o.OrderCode), Csv(o.ClientDisplay), Csv(o.ClientCode), Csv(o.Boxes.ToString()), Csv(o.BoxesPacked.ToString()), Csv(o.BoxesInLogiwa.ToString()),
+                            Csv(o.StateText), Csv(o.Attempts.ToString()), Csv(o.ReasonCode), Csv(o.Reason)
+                        }));
+                }
+                else
+                {
+                    sb.AppendLine("List,Packed (local),Tracking number,Order,Client,Client code,Job,Weight g,Length mm,Width mm,Height mm,State,Tries,Reason code,Reason");
+                    foreach (var pair in new[] { Tuple.Create("Today", _today), Tuple.Create("Older", _older), Tuple.Create("Ignored", _ignored) })
+                        foreach (var r in pair.Item2)
+                            sb.AppendLine(string.Join(",", new[]
+                            {
+                                Csv(pair.Item1), Csv(r.CompletedText), Csv(r.TrackingNumber), Csv(r.OrderCode), Csv(r.ClientDisplay), Csv(r.ClientCode), Csv(r.PackJobId.ToString()),
+                                Csv(r.BoxWeightG.ToString()), Csv(r.LengthMm.ToString()), Csv(r.WidthMm.ToString()), Csv(r.HeightMm.ToString()),
+                                Csv(r.StatusText), Csv(r.AttemptCount.ToString()), Csv(r.ReasonCode), Csv(r.Reason)
+                            }));
+                }
+                System.IO.File.WriteAllText(dlg.FileName, sb.ToString(), new System.Text.UTF8Encoding(true));   // BOM so Excel reads it as UTF-8
+                lblStatus.Text = "Saved " + System.IO.Path.GetFileName(dlg.FileName);
+                lblStatus.Foreground = (Brush)FindResource("MutedBrush");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(Window.GetWindow(this), "Cannot export: " + ex.Message, "Export", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>Quotes a CSV field; a leading = + - @ is prefixed so Excel does not run it as a formula.</summary>
+        private static string Csv(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            if ("=+-@".IndexOf(s[0]) >= 0) s = "'" + s;
+            return s.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
         }
 
         private static void SetEmpty(TextBlock label, bool empty, string text)

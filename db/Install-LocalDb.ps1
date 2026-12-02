@@ -46,7 +46,8 @@ $Scripts = @(
     '012_duplicates_expire_dev.sql',
     '013_history_report_dev.sql',
     '014_failed_rescan_dev.sql',
-    '015_ignored_results_dev.sql'
+    '015_ignored_results_dev.sql',
+    '016_client_names_dev.sql'
 )
 $EventsFile = 'events-data.sql'
 $Placeholder = 'CHANGE_ME_BEFORE_RUNNING'

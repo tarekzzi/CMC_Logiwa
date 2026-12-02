@@ -49,6 +49,7 @@ namespace CMC_Logiwa
             dpTo.SelectedDate = null;
             cboMachine.SelectedIndex = 0;
             cboLogiwa.SelectedIndex = 0;
+            cboClient.SelectedIndex = 0;
             chkDiff.IsChecked = false;
             await SearchAsync();
         }
@@ -80,8 +81,10 @@ namespace CMC_Logiwa
             btnSearch.IsEnabled = false;
             try
             {
-                var rowsTask = Task.Run(() => ScreenData.GetHistory(search, from, to, machine, state, diff, MaxRows));
-                var countsTask = Task.Run(() => ScreenData.GetHistoryCounts(search, from, to));
+                ClientNames.Fill(cboClient, await Task.Run(() => ScreenData.GetClientChoices()));
+                string client = ClientNames.Selected(cboClient);
+                var rowsTask = Task.Run(() => ScreenData.GetHistory(search, from, to, machine, state, diff, MaxRows, client));
+                var countsTask = Task.Run(() => ScreenData.GetHistoryCounts(search, from, to, client));
                 List<HistoryRow> rows = await rowsTask;
                 HistoryCounts c = await countsTask;
 
@@ -203,19 +206,20 @@ namespace CMC_Logiwa
 
             string search = txtSearch.Text, machine = TagOf(cboMachine), state = TagOf(cboLogiwa);
             bool diff = chkDiff.IsChecked == true;
+            string client = ClientNames.Selected(cboClient);
 
             btnExport.IsEnabled = false;
             try
             {
-                var rows = await Task.Run(() => ScreenData.GetHistory(search, from, to, machine, state, diff, MaxExport));
+                var rows = await Task.Run(() => ScreenData.GetHistory(search, from, to, machine, state, diff, MaxExport, client));
                 await Task.Run(() =>
                 {
                     var sb = new System.Text.StringBuilder();
-                    sb.AppendLine("Received (local),Received (UTC),Logiwa (UTC),Tracking number,Order,Client,Local status,Machine result,Logiwa status,Logiwa state,Difference,Packed at,Length mm,Width mm,Height mm,Weight g,Machine reason,Machine,Operator,Archived,Job");
+                    sb.AppendLine("Received (local),Received (UTC),Logiwa (UTC),Tracking number,Order,Client,Client code,Local status,Machine result,Logiwa status,Logiwa state,Difference,Packed at,Length mm,Width mm,Height mm,Weight g,Machine reason,Machine,Operator,Archived,Job");
                     foreach (var r in rows)
                         sb.AppendLine(string.Join(",", new[]
                         {
-                            Csv(r.ReceivedText), Csv(r.ReceivedUtcText), Csv(r.LogiwaText), Csv(r.TrackingNumber), Csv(r.OrderCode), Csv(r.ClientCode),
+                            Csv(r.ReceivedText), Csv(r.ReceivedUtcText), Csv(r.LogiwaText), Csv(r.TrackingNumber), Csv(r.OrderCode), Csv(r.ClientDisplay), Csv(r.ClientCode),
                             Csv(r.LocalStatus), Csv(r.MachineResult), Csv(r.LogiwaStatus), Csv(r.LogiwaState), Csv(r.Difference), Csv(r.CompletedText),
                             Csv(r.LengthMm?.ToString()), Csv(r.WidthMm?.ToString()), Csv(r.HeightMm?.ToString()), Csv(r.WeightG?.ToString()),
                             Csv(r.MachineReason), Csv(r.MachineId), Csv(r.Operator), Csv(r.Archived ? "yes" : ""), Csv(r.PackJobId.ToString())

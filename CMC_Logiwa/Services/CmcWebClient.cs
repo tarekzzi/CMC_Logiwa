@@ -64,6 +64,8 @@ namespace CMC_Logiwa.Services
         public long Id { get; set; }
         public string TrackingNumber { get; set; }
         public string OrderCode { get; set; }
+        public string ClientCode { get; set; }
+        public string ClientDisplay => ClientNames.Display(ClientCode);
         public int PackJobId { get; set; }
         public int BoxWeightG { get; set; }
         public int LengthMm { get; set; }
@@ -80,6 +82,51 @@ namespace CMC_Logiwa.Services
         public string MeasuredText => $"{LengthMm} x {WidthMm} x {HeightMm} mm, {BoxWeightG} g";
         public string StatusText => Status == "Failed" ? "Gave up" : "Retrying";
         public string RetryText => RetryMayHelp ? "Yes" : "No";
+    }
+
+    /// <summary>The totals of GET /api/cmc/end-of-day/summary.</summary>
+    public sealed class EndOfDaySummaryItem
+    {
+        public int BoxesInLogiwa { get; set; }
+        public int BoxesPending { get; set; }
+        public int BoxesFailed { get; set; }
+        public int OrdersMarked { get; set; }
+        public int OrdersNotMarked { get; set; }
+    }
+
+    /// <summary>One packed order that is not marked SUCCESS in Logiwa (a row of GET /api/cmc/orders/unmarked).</summary>
+    public sealed class UnmarkedOrderItem : System.ComponentModel.INotifyPropertyChanged
+    {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        private bool _isChecked;
+        public bool IsChecked
+        {
+            get { return _isChecked; }
+            set
+            {
+                if (_isChecked == value) return;
+                _isChecked = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsChecked)));
+            }
+        }
+
+        public long OrderId { get; set; }
+        public string OrderCode { get; set; }
+        public string ClientCode { get; set; }
+        public string ClientDisplay => ClientNames.Display(ClientCode);
+        public int Boxes { get; set; }
+        public int BoxesPacked { get; set; }
+        public int BoxesInLogiwa { get; set; }
+        public DateTime? LastPackedAtLocal { get; set; }
+        public bool GaveUp { get; set; }
+        public int Attempts { get; set; }
+        public string ReasonCode { get; set; }
+        public string Reason { get; set; }
+
+        public string PackedText => LastPackedAtLocal.HasValue ? LastPackedAtLocal.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string BoxesText => $"{BoxesPacked} of {Boxes} packed, {BoxesInLogiwa} in Logiwa";
+        public string StateText => GaveUp ? "Gave up" : "Waiting";
     }
 
     public sealed class OutboxResult
@@ -529,6 +576,94 @@ namespace CMC_Logiwa.Services
 
             try { return JObject.Parse(body).Value<int?>("queued") ?? 0; }
             catch (JsonException ex) { throw new CmcWebException("The web service answered, but not with a queued count.", ex); }
+        }
+
+        /// <summary>GET /api/cmc/end-of-day/summary for [from, toExclusive): boxes by where they stand, orders marked, packed orders still not marked.</summary>
+        public async Task<EndOfDaySummaryItem> GetEndOfDaySummaryAsync(DateTime? fromLocal, DateTime? toLocalExclusive, CancellationToken ct)
+        {
+            var q = new List<string>();
+            if (fromLocal.HasValue) q.Add("from=" + Uri.EscapeDataString(new DateTimeOffset(fromLocal.Value).ToString("o")));
+            if (toLocalExclusive.HasValue) q.Add("to=" + Uri.EscapeDataString(new DateTimeOffset(toLocalExclusive.Value).ToString("o")));
+            string url = "api/cmc/end-of-day/summary" + (q.Count > 0 ? "?" + string.Join("&", q) : "");
+            string body = await SendAsync(() => _http.GetAsync(url, ct), "end of day summary", ct);
+
+            try
+            {
+                JObject o = JObject.Parse(body);
+                return new EndOfDaySummaryItem
+                {
+                    BoxesInLogiwa = o.Value<int?>("boxesInLogiwa") ?? 0,
+                    BoxesPending = o.Value<int?>("boxesPending") ?? 0,
+                    BoxesFailed = o.Value<int?>("boxesFailed") ?? 0,
+                    OrdersMarked = o.Value<int?>("ordersMarked") ?? 0,
+                    OrdersNotMarked = o.Value<int?>("ordersNotMarked") ?? 0
+                };
+            }
+            catch (JsonException ex)
+            {
+                throw new CmcWebException("The web service answered, but not with a summary. Is the web VM updated?", ex);
+            }
+        }
+
+        /// <summary>GET /api/cmc/orders/unmarked: packed orders that are not marked SUCCESS in Logiwa yet, with the reason.</summary>
+        public async Task<List<UnmarkedOrderItem>> GetUnmarkedOrdersAsync(CancellationToken ct)
+        {
+            string body = await SendAsync(() => _http.GetAsync("api/cmc/orders/unmarked?limit=2000", ct), "unmarked orders", ct);
+
+            try
+            {
+                var list = new List<UnmarkedOrderItem>();
+                JObject root;
+                using (var reader = new JsonTextReader(new System.IO.StringReader(body)) { DateParseHandling = DateParseHandling.None })
+                    root = JObject.Load(reader);
+
+                foreach (JObject o in (JArray)root["orders"] ?? new JArray())
+                {
+                    DateTimeOffset last;
+                    bool hasLast = DateTimeOffset.TryParse(o.Value<string>("lastPackedAt"), System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out last);
+                    list.Add(new UnmarkedOrderItem
+                    {
+                        OrderId = o.Value<long>("orderId"),
+                        OrderCode = o.Value<string>("orderCode"),
+                        Boxes = o.Value<int?>("boxes") ?? 0,
+                        BoxesPacked = o.Value<int?>("boxesPacked") ?? 0,
+                        BoxesInLogiwa = o.Value<int?>("boxesInLogiwa") ?? 0,
+                        LastPackedAtLocal = hasLast ? last.LocalDateTime : (DateTime?)null,
+                        GaveUp = o.Value<bool?>("gaveUp") ?? false,
+                        Attempts = o.Value<int?>("attempts") ?? 0,
+                        ReasonCode = o.Value<string>("reasonCode"),
+                        Reason = o.Value<string>("reason")
+                    });
+                }
+                return list;
+            }
+            catch (Exception ex) when (ex is JsonException || ex is InvalidCastException)
+            {
+                throw new CmcWebException("The web service answered, but not with an unmarked orders list. Is the web VM updated?", ex);
+            }
+        }
+
+        /// <summary>POST /api/cmc/orders/mark-retry: gives these orders their SUCCESS marking attempts back. Returns how many were reset.</summary>
+        public async Task<int> RetryMarkAsync(IEnumerable<long> orderIds, CancellationToken ct)
+        {
+            string json = JsonConvert.SerializeObject(new { orderIds = orderIds.ToArray() });
+            string body;
+            try
+            {
+                using (var content = new StringContent(json, Encoding.UTF8, "application/json"))
+                using (var resp = await _http.PostAsync("api/cmc/orders/mark-retry", content, ct).ConfigureAwait(false))
+                {
+                    if (!resp.IsSuccessStatusCode) throw new CmcWebException(Describe(resp.StatusCode));
+                    body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }
+            }
+            catch (CmcWebException) { throw; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) { throw new CmcWebException("Cannot reach the web service: " + ex.Message, ex, unreachable: true); }
+
+            try { return JObject.Parse(body).Value<int?>("reset") ?? 0; }
+            catch (JsonException ex) { throw new CmcWebException("The web service answered, but not with a reset count.", ex); }
         }
 
         private static string Describe(HttpStatusCode code)
