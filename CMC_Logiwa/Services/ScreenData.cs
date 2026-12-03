@@ -289,6 +289,25 @@ namespace CMC_Logiwa.Services
         }
     }
 
+    /// <summary>One order of another Logiwa type (not for the CMC) in the History tab.</summary>
+    public sealed class OtherOrderRow
+    {
+        public string OrderCode { get; set; }
+        public string ClientCode { get; set; }
+        public string ClientDisplay => ClientNames.Display(ClientCode);
+        public string OrderType { get; set; }
+        public string WarehouseCode { get; set; }
+        public string LogiwaStatus { get; set; }
+        public DateTime? FirstSeenLocal { get; set; }
+        public DateTime? StatusLocal { get; set; }
+        public DateTime? FirstSeenUtc { get; set; }
+        public DateTime? StatusUtc { get; set; }
+        public string FirstSeenText => FirstSeenLocal.HasValue ? FirstSeenLocal.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string StatusText => StatusLocal.HasValue ? StatusLocal.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string FirstSeenUtcText => TimeText.Minutes(FirstSeenUtc);
+        public string StatusUtcText => TimeText.Minutes(StatusUtc);
+    }
+
     /// <summary>The totals above the History list.</summary>
     public sealed class HistoryCounts
     {
@@ -561,6 +580,36 @@ namespace CMC_Logiwa.Services
                     MachineId = Str(r, "MachineId"),
                     Operator = Str(r, "Operator"),
                     Archived = Convert.ToBoolean(r["Archived"])
+                });
+            return list;
+        }
+
+        /// <summary>History tab, "Other orders": orders of another Logiwa type that the web service recorded (never packed here).</summary>
+        public static List<OtherOrderRow> GetOtherOrders(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null)
+        {
+            ClientNames.Refresh();
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_OtherOrders", new Dictionary<string, object>
+            {
+                { "@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim() },
+                { "@From", fromDay?.Date },
+                { "@To", toDay?.Date.AddDays(1) },      // exclusive end
+                { "@Max", max },
+                { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
+            });
+
+            var list = new List<OtherOrderRow>();
+            foreach (DataRow r in dt.Rows)
+                list.Add(new OtherOrderRow
+                {
+                    OrderCode = Str(r, "OrderCode"),
+                    ClientCode = Str(r, "ClientCode"),
+                    OrderType = Str(r, "OrderType"),
+                    WarehouseCode = Str(r, "WarehouseCode"),
+                    LogiwaStatus = Str(r, "LogiwaStatus"),
+                    FirstSeenLocal = NullableTime(r, "FirstSeenLocal"),
+                    StatusLocal = NullableTime(r, "StatusLocal"),
+                    FirstSeenUtc = NullableTime(r, "FirstSeenUtc"),
+                    StatusUtc = NullableTime(r, "StatusUtc")
                 });
             return list;
         }

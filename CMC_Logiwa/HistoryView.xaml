@@ -75,6 +75,13 @@
 
                 <StackPanel Grid.Row="1" Grid.ColumnSpan="6" Orientation="Horizontal" Margin="0,12,0,0">
                     <StackPanel Margin="0,0,16,0">
+                        <Label Content="Show" Target="{Binding ElementName=cboShow}" />
+                        <ComboBox x:Name="cboShow" Width="230" SelectedIndex="0" SelectionChanged="cboShow_SelectionChanged">
+                            <ComboBoxItem Content="CMC boxes" Tag="Cmc" />
+                            <ComboBoxItem Content="Other orders (not for the CMC)" Tag="Other" />
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,16,0">
                         <Label Content="Client" Target="{Binding ElementName=cboClient}" />
                         <ComboBox x:Name="cboClient" Width="220" />
                     </StackPanel>
@@ -102,6 +109,19 @@
                             <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="200" />
                             <DataGridTextColumn Header="Machine" Binding="{Binding MachineId}" Width="70" />
                             <DataGridTextColumn Header="Operator" Binding="{Binding Operator}" Width="90" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <DataGrid x:Name="gridOther" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="First seen (local)" Binding="{Binding FirstSeenText}" Width="140" />
+                            <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="170" />
+                            <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="170" />
+                            <DataGridTextColumn Header="Order type" Binding="{Binding OrderType}" Width="170" />
+                            <DataGridTextColumn Header="Warehouse" Binding="{Binding WarehouseCode}" Width="110" />
+                            <DataGridTextColumn Header="Logiwa status" Binding="{Binding LogiwaStatus}" Width="130" />
+                            <DataGridTextColumn Header="Status changed (local)" Binding="{Binding StatusText}" Width="160" />
+                            <DataGridTextColumn Header="First seen (UTC)" Binding="{Binding FirstSeenUtcText}" Width="125" />
+                            <DataGridTextColumn Header="Status changed (UTC)" Binding="{Binding StatusUtcText}" Width="*" MinWidth="125" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock x:Name="lblEmpty" Style="{StaticResource MutedText}" HorizontalAlignment="Center" VerticalAlignment="Center"

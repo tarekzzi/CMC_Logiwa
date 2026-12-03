@@ -23,6 +23,8 @@ namespace CMC_Logiwa
         private bool _loading;
         private readonly ShippedCheckService _shipped = new ShippedCheckService();
 
+        private bool OtherMode => TagOf(cboShow) == "Other";
+
         public HistoryView()
         {
             InitializeComponent();
@@ -39,6 +41,17 @@ namespace CMC_Logiwa
         }
 
         private static string TagOf(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string;
+
+        private async void cboShow_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            bool other = OtherMode;
+            gridHistory.Visibility = other ? Visibility.Collapsed : Visibility.Visible;
+            gridOther.Visibility = other ? Visibility.Visible : Visibility.Collapsed;
+            cboMachine.IsEnabled = cboLogiwa.IsEnabled = chkDiff.IsEnabled = !other;   // these filters belong to packed boxes
+            btnCheck.IsEnabled = false;
+            await SearchAsync();
+        }
 
         private async void btnSearch_Click(object sender, RoutedEventArgs e) => await SearchAsync();
 
@@ -83,6 +96,22 @@ namespace CMC_Logiwa
             {
                 ClientNames.Fill(cboClient, await Task.Run(() => ScreenData.GetClientChoices()));
                 string client = ClientNames.Selected(cboClient);
+
+                if (OtherMode)
+                {
+                    List<OtherOrderRow> other = await Task.Run(() => ScreenData.GetOtherOrders(search, from, to, MaxRows, client));
+                    gridOther.ItemsSource = other;
+                    lblEmpty.Text = other.Count == 0 ? "No other-type orders match.\nChange the filters or widen the dates." : "";
+                    lblEmpty.Visibility = other.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                    lblCount.Text = other.Count >= MaxRows
+                        ? $"Showing the newest {MaxRows:N0}: narrow the dates or the filters to see fewer. Export CSV has every match."
+                        : $"{other.Count:N0} order(s) listed.";
+                    lblTotals.Text = "Orders of another Logiwa order type: recorded for information, never packed on this machine. The date is when this PC first learned of the order.";
+                    lblCount.Foreground = (Brush)FindResource("MutedBrush");
+                    ShowHistory(null);
+                    return;
+                }
+
                 var rowsTask = Task.Run(() => ScreenData.GetHistory(search, from, to, machine, state, diff, MaxRows, client));
                 var countsTask = Task.Run(() => ScreenData.GetHistoryCounts(search, from, to, client));
                 List<HistoryRow> rows = await rowsTask;
@@ -211,6 +240,22 @@ namespace CMC_Logiwa
             btnExport.IsEnabled = false;
             try
             {
+                if (OtherMode)
+                {
+                    var other = await Task.Run(() => ScreenData.GetOtherOrders(search, from, to, MaxExport, client));
+                    await Task.Run(() =>
+                    {
+                        var sb2 = new System.Text.StringBuilder();
+                        sb2.AppendLine("First seen (local),First seen (UTC),Order,Client,Client code,Order type,Warehouse,Logiwa status,Status changed (local),Status changed (UTC)");
+                        foreach (var r in other)
+                            sb2.AppendLine(string.Join(",", new[] { Csv(r.FirstSeenText), Csv(r.FirstSeenUtcText), Csv(r.OrderCode), Csv(r.ClientDisplay), Csv(r.ClientCode), Csv(r.OrderType), Csv(r.WarehouseCode), Csv(r.LogiwaStatus), Csv(r.StatusText), Csv(r.StatusUtcText) }));
+                        System.IO.File.WriteAllText(dlg.FileName, sb2.ToString(), new System.Text.UTF8Encoding(true));
+                    });
+                    lblCount.Text = $"Exported {other.Count:N0} order(s) to {System.IO.Path.GetFileName(dlg.FileName)}";
+                    lblCount.Foreground = (Brush)FindResource("MutedBrush");
+                    return;
+                }
+
                 var rows = await Task.Run(() => ScreenData.GetHistory(search, from, to, machine, state, diff, MaxExport, client));
                 await Task.Run(() =>
                 {
