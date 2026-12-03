@@ -80,3 +80,13 @@ Log as you go, not at the end: append an entry right after each task or meaningf
 ```
 
 Rules: write for a non-technical reader first, add technical detail after. Be honest about what is untested or not yet run against the live system. Never put passwords, API keys, connection strings or customer details (names, addresses, phone numbers) in the log. Skip tiny edits (typos, formatting). Keep it quick, a few lines per entry.
+
+
+## Task tracker (standing instruction)
+
+`DOC\Task-Tracker.xlsx` (in the CMC_Logiwa repo) is the single list of tasks: date raised, task, status, how it was completed, how verified, completion date, evidence.
+
+- **Every day, at the start of the session:** open the tracker, go through it, and list the open, in-progress, waiting and high-priority items to the owner before starting work.
+- **When the owner raises a task:** add a row immediately.
+- **After EVERY task completion or change:** (1) update its row (never delete rows unless the owner asks; "Done" only when verified, otherwise "not tested"), and (2) append an entry to the weekly report log (`C:\WeeklyReports\logs\Logiwa-CMC.md`) naming the completed task and pointing to the tracker file, so the weekly executive report session sees the tasks and the Excel file.
+- If the file is open in Excel, ask the owner to close it before updating. Tracker helper scripts are not kept; use Excel COM from PowerShell (no Python on this PC).
