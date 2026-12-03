@@ -202,6 +202,31 @@ namespace CMC_Logiwa.Services
             }
         }
 
+        /// <summary>GET api/cmc/other-orders: basic records of orders that are not for the CMC (no label). Same paging as the orders.</summary>
+        public async Task<OrdersPage> GetOtherOrdersAsync(long afterSeq, int limit, string warehouseId, CancellationToken ct)
+        {
+            string url = $"api/cmc/other-orders?afterSeq={afterSeq}&limit={limit}" +
+                         (string.IsNullOrWhiteSpace(warehouseId) ? "" : "&warehouseIdentifier=" + Uri.EscapeDataString(warehouseId));
+            string body = await SendAsync(() => _http.GetAsync(url, ct), "other orders", ct);
+
+            try
+            {
+                var root = JObject.Parse(body);
+                var orders = (JArray)root["orders"] ?? new JArray();
+                return new OrdersPage
+                {
+                    OrdersJson = orders.ToString(Formatting.None),
+                    Count = orders.Count,
+                    MaxSeq = root.Value<long?>("maxSeq") ?? afterSeq,
+                    HasMore = root.Value<bool?>("hasMore") ?? false
+                };
+            }
+            catch (Exception ex) when (ex is JsonException || ex is InvalidCastException)
+            {
+                throw new CmcWebException("The web service answered, but not with an order list.", ex);
+            }
+        }
+
         /// <param name="warehouseId">Only this warehouse's orders are sent (the one this machine serves).</param>
         public async Task<OrdersPage> GetOrdersAsync(long afterSeq, int limit, string warehouseId, CancellationToken ct)
         {

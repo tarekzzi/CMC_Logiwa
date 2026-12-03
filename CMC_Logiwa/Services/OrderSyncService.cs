@@ -122,6 +122,7 @@ namespace CMC_Logiwa.Services
                 {
                     steps.Add(() => SyncOrders(sql, web, warehouse, ct));
                     steps.Add(() => SyncStatusChanges(sql, web, warehouse, ct));
+                    steps.Add(() => SyncOtherOrders(sql, web, warehouse, ct));
                     steps.Add(() => SendLabelRequests(sql, web, warehouse, ct));
                 }
                 steps.Add(() => SendResults(sql, web, ct));
@@ -177,6 +178,34 @@ namespace CMC_Logiwa.Services
                     int updated = Convert.ToInt32(result.Rows[0]["Updated"]);
                     OnLog?.Invoke($"INFO: Web sync: {page.Count} order(s) received, {inserted} new, {updated} updated.");
                 }
+
+                if (!page.HasMore || page.MaxSeq <= after) break;
+                after = page.MaxSeq;
+            }
+        }
+
+        /// <summary>
+        /// Orders that are not for the CMC (another Logiwa order type): the web VM keeps a basic record of each and this step copies them into
+        /// dbo.OtherOrder (cursor SyncState.LastOtherSeq). The cursor only moves after a page was saved, so a database error means the same page comes again.
+        /// </summary>
+        private void SyncOtherOrders(SQLManager sql, CmcWebClient web, string warehouse, CancellationToken ct)
+        {
+            DataTable cursor = sql.ExecuteStoredProcedure("dbo.sp_Other_GetCursor", null);
+            long after = cursor.Rows.Count == 0 ? 0 : Convert.ToInt64(cursor.Rows[0]["LastOtherSeq"]);
+
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                OrdersPage page = web.GetOtherOrdersAsync(after, PageSize, warehouse, ct).GetAwaiter().GetResult();
+
+                if (page.Count > 0)
+                {
+                    DataTable r = sql.ExecuteStoredProcedure("dbo.sp_Other_Upsert", new Dictionary<string, object> { { "@Json", page.OrdersJson } });
+                    OnLog?.Invoke($"INFO: Web sync: {page.Count} other-type order(s) received, {Convert.ToInt32(r.Rows[0]["Inserted"])} new, {Convert.ToInt32(r.Rows[0]["Updated"])} updated.");
+                }
+
+                if (page.MaxSeq > after)
+                    sql.ExecuteStoredProcedure("dbo.sp_Other_SetCursor", new Dictionary<string, object> { { "@MaxSeq", page.MaxSeq } });
 
                 if (!page.HasMore || page.MaxSeq <= after) break;
                 after = page.MaxSeq;

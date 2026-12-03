@@ -9,7 +9,7 @@ so DEV and PRO can never drift apart. Run it on the packing PC (or any PC that c
   powershell -ExecutionPolicy Bypass -File .\Install-LocalDb.ps1 -Environment PRO -VerifyOnly       (changes nothing, just checks)
 
 What it does, in this order (every script is safe to re-run; nothing is deleted):
-  001 schema (creates the database), 000 app login (asks for the password, never written to disk), 002 .. 015 procedures and tables,
+  001 schema (creates the database), 000 app login (asks for the password, never written to disk), 002 .. 017 procedures and tables,
   events-data.sql (machine event texts, only when the Events table is empty), then a check that every procedure exists and the app login can run them.
 A new script (009, ...) only has to be added to $Scripts below.
 #>
@@ -47,7 +47,8 @@ $Scripts = @(
     '013_history_report_dev.sql',
     '014_failed_rescan_dev.sql',
     '015_ignored_results_dev.sql',
-    '016_client_names_dev.sql'
+    '016_client_names_dev.sql',
+    '017_other_orders_dev.sql'
 )
 $EventsFile = 'events-data.sql'
 $Placeholder = 'CHANGE_ME_BEFORE_RUNNING'
