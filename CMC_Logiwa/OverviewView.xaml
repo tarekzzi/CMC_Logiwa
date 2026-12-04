@@ -22,7 +22,7 @@
 
             <!-- Counts: available now, processed today / week / month -->
             <UniformGrid Columns="4" Rows="1">
-                <Border Style="{StaticResource Card}" Margin="0,0,16,0" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2">
+                <Border Style="{StaticResource Card}" Margin="0,0,16,0" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2" Cursor="Hand" Tag="available" ToolTip="Click to list the jobs available to process" MouseLeftButtonUp="Tile_Click" Background="Transparent">
                     <StackPanel>
                         <TextBlock Text="Available to process" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
                         <TextBlock x:Name="numAvailable" Text="–" Style="{StaticResource BigNumber}" Foreground="{StaticResource AccentBrush}" Margin="0,6,0,2" />
@@ -30,27 +30,27 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource Card}" Margin="0,0,16,0">
+                <Border Style="{StaticResource Card}" Margin="0,0,16,0" Cursor="Hand" Tag="today" ToolTip="Click to list the boxes completed today" MouseLeftButtonUp="Tile_Click" Background="Transparent">
                     <StackPanel>
                         <TextBlock Text="Processed today" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
                         <TextBlock x:Name="numToday" Text="–" Style="{StaticResource BigNumber}" Margin="0,6,0,2" />
-                        <TextBlock x:Name="subToday" Style="{StaticResource MutedText}" FontSize="12.5" />
+                        <TextBlock x:Name="subToday" Style="{StaticResource MutedText}" FontSize="12.5" Cursor="Hand" ToolTip="Click to open the Errors tab" MouseLeftButtonUp="Problems_Click" />
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource Card}" Margin="0,0,16,0">
+                <Border Style="{StaticResource Card}" Margin="0,0,16,0" Cursor="Hand" Tag="week" ToolTip="Click to list the boxes completed this week" MouseLeftButtonUp="Tile_Click" Background="Transparent">
                     <StackPanel>
                         <TextBlock Text="Processed this week" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
                         <TextBlock x:Name="numWeek" Text="–" Style="{StaticResource BigNumber}" Margin="0,6,0,2" />
-                        <TextBlock x:Name="subWeek" Style="{StaticResource MutedText}" FontSize="12.5" />
+                        <TextBlock x:Name="subWeek" Style="{StaticResource MutedText}" FontSize="12.5" Cursor="Hand" ToolTip="Click to open the Errors tab" MouseLeftButtonUp="Problems_Click" />
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource Card}">
+                <Border Style="{StaticResource Card}" Cursor="Hand" Tag="month" ToolTip="Click to list the boxes completed this month" MouseLeftButtonUp="Tile_Click" Background="Transparent">
                     <StackPanel>
                         <TextBlock Text="Processed this month" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
                         <TextBlock x:Name="numMonth" Text="–" Style="{StaticResource BigNumber}" Margin="0,6,0,2" />
-                        <TextBlock x:Name="subMonth" Style="{StaticResource MutedText}" FontSize="12.5" />
+                        <TextBlock x:Name="subMonth" Style="{StaticResource MutedText}" FontSize="12.5" Cursor="Hand" ToolTip="Click to open the Errors tab" MouseLeftButtonUp="Problems_Click" />
                     </StackPanel>
                 </Border>
             </UniformGrid>

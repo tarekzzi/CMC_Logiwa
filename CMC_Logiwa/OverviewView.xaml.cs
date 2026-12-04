@@ -88,6 +88,42 @@ namespace CMC_Logiwa
             await RefreshAsync();
         }
 
+        // ===== Clickable tiles =====
+
+        /// <summary>A tile at the top lists what it counts: Available = the available jobs; Today / week / month = the boxes completed in that period (all clients).</summary>
+        private async void Tile_Click(object sender, MouseButtonEventArgs e)
+        {
+            string tag = (sender as FrameworkElement)?.Tag as string;
+            if (tag == null) return;
+            e.Handled = true;
+
+            _suppress = true;
+            if (tag != "available")
+            {
+                // the same filters the tile count uses: the period, every client, no search, Completed only
+                cboPeriod.SelectedIndex = tag == "today" ? 0 : tag == "week" ? 3 : 5;
+                cboClient.SelectedIndex = 0;
+                cboStatus.SelectedIndex = 1;      // Completed
+                txtSearch.Clear();
+                pnlFrom.Visibility = pnlTo.Visibility = Visibility.Collapsed;
+            }
+            bool already = tag == "available" ? rbAvailable.IsChecked == true : rbFinished.IsChecked == true;
+            if (tag == "available") rbAvailable.IsChecked = true; else rbFinished.IsChecked = true;   // raises List_Switched (refreshes)
+            _suppress = false;
+            if (already) await RefreshAsync();
+            (tag == "available" ? (FrameworkElement)gridAvailable : gridFinished).BringIntoView();
+        }
+
+        /// <summary>"n problems (see Errors)" under a tile opens the Errors tab.</summary>
+        private void Problems_Click(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            var tabs = Window.GetWindow(this)?.FindName("tabs") as TabControl;
+            if (tabs == null) return;
+            foreach (TabItem item in tabs.Items.OfType<TabItem>())
+                if (item.Content is ErrorsView) { tabs.SelectedItem = item; return; }
+        }
+
         private async void List_Switched(object sender, RoutedEventArgs e)
         {
             if (!_ready) return;
