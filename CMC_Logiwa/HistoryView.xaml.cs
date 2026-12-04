@@ -23,12 +23,21 @@ namespace CMC_Logiwa
         private bool _loading;
         private readonly ShippedCheckService _shipped = new ShippedCheckService();
 
+        private ServerSort _sortBoxes, _sortOther, _sortReleased;
+        private ServerSort CurrentSort => ReleasedMode ? _sortReleased : OtherMode ? _sortOther : _sortBoxes;
+
         private bool OtherMode => TagOf(cboShow) == "Other";
         private bool ReleasedMode => TagOf(cboShow) == "Released";
 
         public HistoryView()
         {
             InitializeComponent();
+
+            Action reload = () => { pager.Reset(); _ = SearchAsync(); };
+            _sortBoxes = new ServerSort(gridHistory, "ReceivedAt", true, reload);
+            _sortOther = new ServerSort(gridOther, "FirstSeen", true, reload);
+            _sortReleased = new ServerSort(gridReleased, "ReleasedAt", true, reload);
+            pager.Changed += async (s, e) => await SearchAsync();
 
             // The last 7 days to start with; widen the dates to look further back.
             dpFrom.SelectedDate = DateTime.Today.AddDays(-6);
@@ -53,10 +62,11 @@ namespace CMC_Logiwa
             cboMachine.IsEnabled = cboLogiwa.IsEnabled = chkDiff.IsEnabled = !(other || released);   // these filters belong to packed boxes
             lblFrom.Content = released ? "Released from" : "Received from";
             btnCheck.IsEnabled = false;
+            pager.Reset();
             await SearchAsync();
         }
 
-        private async void btnSearch_Click(object sender, RoutedEventArgs e) => await SearchAsync();
+        private async void btnSearch_Click(object sender, RoutedEventArgs e) { pager.Reset(); await SearchAsync(); }
 
         private async void btnClear_Click(object sender, RoutedEventArgs e)
         {
@@ -67,6 +77,7 @@ namespace CMC_Logiwa
             cboLogiwa.SelectedIndex = 0;
             cboClient.SelectedIndex = 0;
             chkDiff.IsChecked = false;
+            pager.Reset();
             await SearchAsync();
         }
 
@@ -75,6 +86,7 @@ namespace CMC_Logiwa
             if (e.Key == Key.Enter)
             {
                 e.Handled = true;
+                pager.Reset();
                 await SearchAsync();
             }
         }
@@ -99,16 +111,17 @@ namespace CMC_Logiwa
             {
                 ClientNames.Fill(cboClient, await Task.Run(() => ScreenData.GetClientChoices()));
                 string client = ClientNames.Selected(cboClient);
+                PageArgs pageArgs = pager.Args(CurrentSort);
 
                 if (ReleasedMode)
                 {
-                    List<ReleasedScanRow> rel = await Task.Run(() => ScreenData.GetReleasedScans(search, from, to, MaxRows, client));
+                    PagedList<ReleasedScanRow> rel = await Task.Run(() => ScreenData.GetReleasedScans(search, from, to, MaxRows, client, pageArgs));
+                    if (await RestartIfPastEnd(rel.Count)) return;
+                    pager.SetTotal(rel.Total);
                     gridReleased.ItemsSource = rel;
                     lblEmpty.Text = rel.Count == 0 ? "No released orders match.\nChange the filters or widen the dates." : "";
                     lblEmpty.Visibility = rel.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                    lblCount.Text = rel.Count >= MaxRows
-                        ? $"Showing the newest {MaxRows:N0}: narrow the dates or the filters to see fewer. Export CSV has every match."
-                        : $"{rel.Count:N0} released order(s) listed.";
+                    lblCount.Text = $"{rel.Total:N0} released order(s) match. Export CSV has every match.";
                     lblTotals.Text = "Orders an operator moved from manual packing to CMC packing (Release Shipment on the Not CMC orders tab). Kept permanently. The dates are the release dates.";
                     lblCount.Foreground = (Brush)FindResource("MutedBrush");
                     ShowHistory(null);
@@ -117,31 +130,31 @@ namespace CMC_Logiwa
 
                 if (OtherMode)
                 {
-                    List<OtherOrderRow> other = await Task.Run(() => ScreenData.GetOtherOrders(search, from, to, MaxRows, client));
+                    PagedList<OtherOrderRow> other = await Task.Run(() => ScreenData.GetOtherOrders(search, from, to, MaxRows, client, pageArgs));
+                    if (await RestartIfPastEnd(other.Count)) return;
+                    pager.SetTotal(other.Total);
                     gridOther.ItemsSource = other;
                     lblEmpty.Text = other.Count == 0 ? "No other-type orders match.\nChange the filters or widen the dates." : "";
                     lblEmpty.Visibility = other.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                    lblCount.Text = other.Count >= MaxRows
-                        ? $"Showing the newest {MaxRows:N0}: narrow the dates or the filters to see fewer. Export CSV has every match."
-                        : $"{other.Count:N0} order(s) listed.";
+                    lblCount.Text = $"{other.Total:N0} order(s) match. Export CSV has every match.";
                     lblTotals.Text = "Orders of another Logiwa order type: recorded for information, never packed on this machine. The date is when this PC first learned of the order.";
                     lblCount.Foreground = (Brush)FindResource("MutedBrush");
                     ShowHistory(null);
                     return;
                 }
 
-                var rowsTask = Task.Run(() => ScreenData.GetHistory(search, from, to, machine, state, diff, MaxRows, client));
+                var rowsTask = Task.Run(() => ScreenData.GetHistory(search, from, to, machine, state, diff, MaxRows, client, pageArgs));
                 var countsTask = Task.Run(() => ScreenData.GetHistoryCounts(search, from, to, client));
-                List<HistoryRow> rows = await rowsTask;
+                PagedList<HistoryRow> rows = await rowsTask;
                 HistoryCounts c = await countsTask;
+                if (await RestartIfPastEnd(rows.Count)) return;
+                pager.SetTotal(rows.Total);
 
                 gridHistory.ItemsSource = rows;
                 lblEmpty.Text = rows.Count == 0 ? "No boxes match.\nChange the filters or widen the dates." : "";
                 lblEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-                lblCount.Text = rows.Count >= MaxRows
-                    ? $"Showing the newest {MaxRows:N0}: narrow the dates or the filters to see fewer. Export CSV has every match."
-                    : $"{rows.Count:N0} box(es) listed.";
+                lblCount.Text = $"{rows.Total:N0} box(es) match. Export CSV has every match.";
                 lblTotals.Text = $"In this date range, {c.Total:N0} box(es).  Machine: {c.Completed:N0} completed, {c.Failed:N0} failed, {c.Removed:N0} removed, "
                     + $"{c.InProgress:N0} in progress, {c.NotPacked:N0} not packed.  Logiwa: {c.LogiwaOpen:N0} open, {c.LogiwaShipped:N0} shipped, "
                     + $"{c.LogiwaCancelled:N0} cancelled, {c.LogiwaOnHold:N0} on hold, {c.LogiwaUnknown:N0} unknown.  Differences: {c.Differences:N0}.";
@@ -158,6 +171,17 @@ namespace CMC_Logiwa
                 _loading = false;
                 btnSearch.IsEnabled = true;
             }
+        }
+
+        /// <summary>The list got shorter than the page the user was on: go back to the first page and load again. True = the caller stops (the reload shows the rows).</summary>
+        private async Task<bool> RestartIfPastEnd(int rowCount)
+        {
+            if (rowCount > 0 || pager.Page == 0) return false;
+            pager.Reset();
+            _loading = false;
+            btnSearch.IsEnabled = true;
+            await SearchAsync();
+            return true;
         }
 
         private async void gridHistory_SelectionChanged(object sender, SelectionChangedEventArgs e)

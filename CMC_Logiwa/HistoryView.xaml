@@ -1,6 +1,7 @@
 ﻿<UserControl x:Class="CMC_Logiwa.HistoryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:CMC_Logiwa">
     <UserControl.Resources>
         <Style x:Key="DiffCell" TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -97,50 +98,50 @@
                 <Grid>
                     <DataGrid x:Name="gridHistory" SelectionChanged="gridHistory_SelectionChanged" VerticalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Received (local)" Binding="{Binding ReceivedText}" Width="125" />
-                            <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="150" />
-                            <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="110" />
-                            <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="130" />
-                            <DataGridTextColumn Header="Machine result" Binding="{Binding MachineText}" Width="100" />
-                            <DataGridTextColumn Header="Logiwa status" Binding="{Binding LogiwaStatus}" Width="110" />
-                            <DataGridTextColumn Header="Difference" Binding="{Binding Difference}" Width="*" MinWidth="220" ElementStyle="{StaticResource DiffCell}" />
-                            <DataGridTextColumn Header="Received (UTC)" Binding="{Binding ReceivedUtcText}" Width="125" />
-                            <DataGridTextColumn Header="Logiwa (UTC)" Binding="{Binding LogiwaText}" Width="125" />
-                            <DataGridTextColumn Header="Packed" Binding="{Binding CompletedText}" Width="150" />
-                            <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="200" />
-                            <DataGridTextColumn Header="Machine" Binding="{Binding MachineId}" Width="70" />
-                            <DataGridTextColumn Header="Operator" Binding="{Binding Operator}" Width="90" />
-                            <DataGridTextColumn Header="Released by" Binding="{Binding ReleasedBy}" Width="110" />
-                            <DataGridTextColumn Header="Released at" Binding="{Binding ReleasedText}" Width="125" />
+                            <DataGridTextColumn Header="Received (local)" SortMemberPath="ReceivedAt" Binding="{Binding ReceivedText}" Width="125" />
+                            <DataGridTextColumn Header="Tracking number" SortMemberPath="TrackingNumber" Binding="{Binding TrackingNumber}" Width="150" />
+                            <DataGridTextColumn Header="Order" SortMemberPath="OrderCode" Binding="{Binding OrderCode}" Width="110" />
+                            <DataGridTextColumn Header="Client" SortMemberPath="ClientCode" Binding="{Binding ClientDisplay}" Width="130" />
+                            <DataGridTextColumn Header="Machine result" SortMemberPath="MachineResult" Binding="{Binding MachineText}" Width="100" />
+                            <DataGridTextColumn Header="Logiwa status" SortMemberPath="LogiwaStatus" Binding="{Binding LogiwaStatus}" Width="110" />
+                            <DataGridTextColumn Header="Difference" SortMemberPath="Difference" Binding="{Binding Difference}" Width="*" MinWidth="220" ElementStyle="{StaticResource DiffCell}" />
+                            <DataGridTextColumn Header="Received (UTC)" SortMemberPath="ReceivedUtc" Binding="{Binding ReceivedUtcText}" Width="125" />
+                            <DataGridTextColumn Header="Logiwa (UTC)" SortMemberPath="LogiwaAt" Binding="{Binding LogiwaText}" Width="125" />
+                            <DataGridTextColumn Header="Packed" SortMemberPath="CompletedAt" Binding="{Binding CompletedText}" Width="150" />
+                            <DataGridTextColumn Header="Measured" SortMemberPath="Size" Binding="{Binding MeasuredText}" Width="200" />
+                            <DataGridTextColumn Header="Machine" SortMemberPath="MachineId" Binding="{Binding MachineId}" Width="70" />
+                            <DataGridTextColumn Header="Operator" SortMemberPath="Operator" Binding="{Binding Operator}" Width="90" />
+                            <DataGridTextColumn Header="Released by" SortMemberPath="ReleasedBy" Binding="{Binding ReleasedBy}" Width="110" />
+                            <DataGridTextColumn Header="Released at" SortMemberPath="ReleasedAt" Binding="{Binding ReleasedText}" Width="125" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <DataGrid x:Name="gridOther" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="First seen (local)" Binding="{Binding FirstSeenText}" Width="140" />
-                            <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="170" />
-                            <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="170" />
-                            <DataGridTextColumn Header="Order type" Binding="{Binding OrderType}" Width="170" />
-                            <DataGridTextColumn Header="Warehouse" Binding="{Binding WarehouseCode}" Width="110" />
-                            <DataGridTextColumn Header="Logiwa status" Binding="{Binding LogiwaStatus}" Width="130" />
-                            <DataGridTextColumn Header="Status changed (local)" Binding="{Binding StatusText}" Width="160" />
-                            <DataGridTextColumn Header="First seen (UTC)" Binding="{Binding FirstSeenUtcText}" Width="125" />
-                            <DataGridTextColumn Header="Status changed (UTC)" Binding="{Binding StatusUtcText}" Width="*" MinWidth="125" />
+                            <DataGridTextColumn Header="First seen (local)" SortMemberPath="FirstSeen" Binding="{Binding FirstSeenText}" Width="140" />
+                            <DataGridTextColumn Header="Order" SortMemberPath="OrderCode" Binding="{Binding OrderCode}" Width="170" />
+                            <DataGridTextColumn Header="Client" SortMemberPath="ClientCode" Binding="{Binding ClientDisplay}" Width="170" />
+                            <DataGridTextColumn Header="Order type" SortMemberPath="OrderType" Binding="{Binding OrderType}" Width="170" />
+                            <DataGridTextColumn Header="Warehouse" SortMemberPath="WarehouseCode" Binding="{Binding WarehouseCode}" Width="110" />
+                            <DataGridTextColumn Header="Logiwa status" SortMemberPath="LogiwaStatus" Binding="{Binding LogiwaStatus}" Width="130" />
+                            <DataGridTextColumn Header="Status changed (local)" SortMemberPath="StatusChanged" Binding="{Binding StatusText}" Width="160" />
+                            <DataGridTextColumn Header="First seen (UTC)" SortMemberPath="FirstSeen" Binding="{Binding FirstSeenUtcText}" Width="125" />
+                            <DataGridTextColumn Header="Status changed (UTC)" SortMemberPath="StatusChanged" Binding="{Binding StatusUtcText}" Width="*" MinWidth="125" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <DataGrid x:Name="gridReleased" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Released at" Binding="{Binding ReleasedText}" Width="125" />
-                            <DataGridTextColumn Header="Released by" Binding="{Binding ReleasedBy}" Width="120" />
-                            <DataGridTextColumn Header="Scanned value" Binding="{Binding ScannedValue}" Width="160" />
-                            <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="120" />
-                            <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="140" />
-                            <DataGridTextColumn Header="Order type" Binding="{Binding OrderType}" Width="130" />
-                            <DataGridTextColumn Header="Machine result" Binding="{Binding MachineText}" Width="110" />
-                            <DataGridTextColumn Header="Logiwa status" Binding="{Binding LogiwaStatus}" Width="110" />
-                            <DataGridTextColumn Header="Packed" Binding="{Binding CompletedText}" Width="150" />
-                            <DataGridTextColumn Header="First scanned" Binding="{Binding ScannedText}" Width="125" />
-                            <DataGridTextColumn Header="Scanned by" Binding="{Binding ScannedBy}" Width="110" />
-                            <DataGridTextColumn Header="Machine" Binding="{Binding MachineId}" Width="*" MinWidth="70" />
+                            <DataGridTextColumn Header="Released at" SortMemberPath="ReleasedAt" Binding="{Binding ReleasedText}" Width="125" />
+                            <DataGridTextColumn Header="Released by" SortMemberPath="ReleasedBy" Binding="{Binding ReleasedBy}" Width="120" />
+                            <DataGridTextColumn Header="Scanned value" SortMemberPath="ScannedValue" Binding="{Binding ScannedValue}" Width="160" />
+                            <DataGridTextColumn Header="Order" SortMemberPath="OrderCode" Binding="{Binding OrderCode}" Width="120" />
+                            <DataGridTextColumn Header="Client" SortMemberPath="ClientCode" Binding="{Binding ClientDisplay}" Width="140" />
+                            <DataGridTextColumn Header="Order type" SortMemberPath="OrderType" Binding="{Binding OrderType}" Width="130" />
+                            <DataGridTextColumn Header="Machine result" SortMemberPath="MachineResult" Binding="{Binding MachineText}" Width="110" />
+                            <DataGridTextColumn Header="Logiwa status" SortMemberPath="LogiwaStatus" Binding="{Binding LogiwaStatus}" Width="110" />
+                            <DataGridTextColumn Header="Packed" SortMemberPath="CompletedAt" Binding="{Binding CompletedText}" Width="150" />
+                            <DataGridTextColumn Header="First scanned" SortMemberPath="ScannedAt" Binding="{Binding ScannedText}" Width="125" />
+                            <DataGridTextColumn Header="Scanned by" SortMemberPath="ScannedBy" Binding="{Binding ScannedBy}" Width="110" />
+                            <DataGridTextColumn Header="Machine" SortMemberPath="MachineId" Binding="{Binding MachineId}" Width="*" MinWidth="70" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock x:Name="lblEmpty" Style="{StaticResource MutedText}" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -151,6 +152,7 @@
             <!-- Totals + the selected box -->
             <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Padding="20,12,20,14">
                 <StackPanel>
+                    <local:PagerBar x:Name="pager" HorizontalAlignment="Left" Margin="0,0,0,8" />
                     <TextBlock x:Name="lblCount" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,2" />
                     <TextBlock x:Name="lblTotals" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,8" />
                     <Grid>

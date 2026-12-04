@@ -111,11 +111,11 @@
 
             <!-- Speed for the chosen period -->
             <UniformGrid Columns="4" Rows="1" Margin="0,16,0,0">
-                <Border Style="{StaticResource Card}" Margin="0,0,16,0">
+                <Border Style="{StaticResource Card}" Margin="0,0,16,0" Cursor="Hand" Tag="period" ToolTip="Click to list the boxes completed in this period (with the filters above)" MouseLeftButtonUp="Tile_Click" Background="Transparent">
                     <StackPanel>
                         <TextBlock x:Name="lblPeriodCompleted" Text="Boxes completed" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
                         <TextBlock x:Name="numCompleted" Text="–" Style="{StaticResource BigNumber}" Margin="0,6,0,2" />
-                        <TextBlock x:Name="subCompleted" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" />
+                        <TextBlock x:Name="subCompleted" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" Cursor="Hand" ToolTip="Click to open the Errors tab" MouseLeftButtonUp="Problems_Click" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}" Margin="0,0,16,0">
@@ -184,6 +184,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="400" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0" Margin="20,16,20,14">
@@ -219,15 +220,15 @@
                         <Grid>
                             <DataGrid x:Name="gridFinished" VerticalScrollBarVisibility="Auto">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Finished" Binding="{Binding FinishedText}" Width="150" />
-                                    <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="*" MinWidth="170" />
-                                    <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="110" />
-                                    <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
-                                    <DataGridTextColumn Header="Result" Binding="{Binding Status}" Width="90" ElementStyle="{StaticResource StatusCell}" />
-                                    <DataGridTextColumn Header="Time" Binding="{Binding DurationText}" Width="70" />
-                                    <DataGridTextColumn Header="Size (mm)" Binding="{Binding SizeText}" Width="130" />
-                                    <DataGridTextColumn Header="Weight" Binding="{Binding WeightText}" Width="80" />
-                                    <DataGridTextColumn Header="Operator" Binding="{Binding Operator}" Width="100" />
+                                    <DataGridTextColumn Header="Finished" SortMemberPath="FinishedAt" Binding="{Binding FinishedText}" Width="150" />
+                                    <DataGridTextColumn Header="Tracking number" SortMemberPath="TrackingNumber" Binding="{Binding TrackingNumber}" Width="*" MinWidth="170" />
+                                    <DataGridTextColumn Header="Order" SortMemberPath="OrderCode" Binding="{Binding OrderCode}" Width="110" />
+                                    <DataGridTextColumn Header="Client" SortMemberPath="ClientCode" Binding="{Binding ClientDisplay}" Width="150" />
+                                    <DataGridTextColumn Header="Result" SortMemberPath="Status" Binding="{Binding Status}" Width="90" ElementStyle="{StaticResource StatusCell}" />
+                                    <DataGridTextColumn Header="Time" SortMemberPath="Duration" Binding="{Binding DurationText}" Width="70" />
+                                    <DataGridTextColumn Header="Size (mm)" SortMemberPath="Size" Binding="{Binding SizeText}" Width="130" />
+                                    <DataGridTextColumn Header="Weight" SortMemberPath="Weight" Binding="{Binding WeightText}" Width="80" />
+                                    <DataGridTextColumn Header="Operator" SortMemberPath="Operator" Binding="{Binding Operator}" Width="100" />
                                 </DataGrid.Columns>
                             </DataGrid>
 
@@ -251,6 +252,10 @@
                             <TextBlock x:Name="lblEmpty" Style="{StaticResource MutedText}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
                         </Grid>
+                    </Border>
+
+                    <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Padding="20,8,20,10">
+                        <local:PagerBar x:Name="pagerFinished" />
                     </Border>
                 </Grid>
             </Border>

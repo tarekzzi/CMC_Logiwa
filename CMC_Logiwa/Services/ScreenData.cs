@@ -333,6 +333,12 @@ namespace CMC_Logiwa.Services
         public string MachineText => MachineResult == "NotPacked" ? "Not packed yet" : MachineResult == "InProgress" ? "In progress" : MachineResult;
     }
 
+    /// <summary>A list of rows plus how many rows match in all (a page of a bigger list). It is a List, so existing callers need no change.</summary>
+    public sealed class PagedList<T> : List<T>
+    {
+        public int Total { get; set; }
+    }
+
     /// <summary>One refused scan of an order that is not for the CMC (Wrong scans tab).</summary>
     public sealed class WrongScanRow : System.ComponentModel.INotifyPropertyChanged
     {
@@ -426,18 +432,20 @@ namespace CMC_Logiwa.Services
         /// <param name="search">Part of a tracking number, job number or order code; empty = all.</param>
         /// <param name="fromDay">First day to include (local), or null.</param>
         /// <param name="toDay">Last day to include (local), or null.</param>
-        public static List<ErrorRow> GetErrors(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null)
+        public static PagedList<ErrorRow> GetErrors(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null, PageArgs page = null)
         {
-            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_Errors", new Dictionary<string, object>
+            var args = new Dictionary<string, object>
             {
                 { "@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim() },
                 { "@From", fromDay },
                 { "@To", toDay?.Date.AddDays(1) },      // the procedure takes an exclusive end
                 { "@Max", max },
                 { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
-            });
+            };
+            ApplyPage(args, page);
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_Errors", args);
 
-            var list = new List<ErrorRow>();
+            var list = new PagedList<ErrorRow> { Total = TotalOf(dt) };
             foreach (DataRow r in dt.Rows)
                 list.Add(new ErrorRow
                 {
@@ -524,14 +532,15 @@ namespace CMC_Logiwa.Services
             return list;
         }
 
-        public static List<ProcessedRow> GetProcessed(DateTime from, DateTime toExclusive, string search, string client, string status, int max)
+        public static PagedList<ProcessedRow> GetProcessed(DateTime from, DateTime toExclusive, string search, string client, string status, int max, PageArgs page = null)
         {
             var args = FilterArgs(from, toExclusive, search, client);
             args["@Status"] = string.IsNullOrWhiteSpace(status) ? null : status;
             args["@Max"] = max;
+            ApplyPage(args, page);
             DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_Processed", args);
 
-            var list = new List<ProcessedRow>();
+            var list = new PagedList<ProcessedRow> { Total = TotalOf(dt) };
             foreach (DataRow r in dt.Rows)
                 list.Add(new ProcessedRow
                 {
@@ -595,10 +604,10 @@ namespace CMC_Logiwa.Services
 
         /// <param name="machineResult">Completed, Failed, Removed, InProgress or NotPacked; null = all.</param>
         /// <param name="logiwaState">Open, Shipped, Cancelled, OnHold or Unknown; null = all.</param>
-        public static List<HistoryRow> GetHistory(string search, DateTime? fromDay, DateTime? toDay, string machineResult, string logiwaState, bool differencesOnly, int max, string client = null)
+        public static PagedList<HistoryRow> GetHistory(string search, DateTime? fromDay, DateTime? toDay, string machineResult, string logiwaState, bool differencesOnly, int max, string client = null, PageArgs page = null)
         {
             ClientNames.Refresh();
-            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_History", new Dictionary<string, object>
+            var args = new Dictionary<string, object>
             {
                 { "@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim() },
                 { "@From", fromDay?.Date },
@@ -608,9 +617,11 @@ namespace CMC_Logiwa.Services
                 { "@DiffOnly", differencesOnly },
                 { "@Max", max },
                 { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
-            });
+            };
+            ApplyPage(args, page);
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_History", args);
 
-            var list = new List<HistoryRow>();
+            var list = new PagedList<HistoryRow> { Total = TotalOf(dt) };
             foreach (DataRow r in dt.Rows)
                 list.Add(new HistoryRow
                 {
@@ -643,18 +654,20 @@ namespace CMC_Logiwa.Services
         }
 
         /// <summary>History tab, "Released from Not CMC": every order an operator moved from manual packing to CMC packing (permanent record).</summary>
-        public static List<ReleasedScanRow> GetReleasedScans(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null)
+        public static PagedList<ReleasedScanRow> GetReleasedScans(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null, PageArgs page = null)
         {
             ClientNames.Refresh();
-            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_ReleasedScans", new Dictionary<string, object>
+            var args = new Dictionary<string, object>
             {
                 { "@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim() },
                 { "@From", fromDay?.Date },
                 { "@To", toDay?.Date.AddDays(1) },
                 { "@Max", max },
                 { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
-            });
-            var list = new List<ReleasedScanRow>();
+            };
+            ApplyPage(args, page);
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_ReleasedScans", args);
+            var list = new PagedList<ReleasedScanRow> { Total = TotalOf(dt) };
             foreach (DataRow r in dt.Rows)
                 list.Add(new ReleasedScanRow
                 {
@@ -718,19 +731,21 @@ namespace CMC_Logiwa.Services
         }
 
         /// <summary>History tab, "Other orders": orders of another Logiwa type that the web service recorded (never packed here).</summary>
-        public static List<OtherOrderRow> GetOtherOrders(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null)
+        public static PagedList<OtherOrderRow> GetOtherOrders(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null, PageArgs page = null)
         {
             ClientNames.Refresh();
-            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_OtherOrders", new Dictionary<string, object>
+            var args = new Dictionary<string, object>
             {
                 { "@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim() },
                 { "@From", fromDay?.Date },
                 { "@To", toDay?.Date.AddDays(1) },      // exclusive end
                 { "@Max", max },
                 { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
-            });
+            };
+            ApplyPage(args, page);
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_OtherOrders", args);
 
-            var list = new List<OtherOrderRow>();
+            var list = new PagedList<OtherOrderRow> { Total = TotalOf(dt) };
             foreach (DataRow r in dt.Rows)
                 list.Add(new OtherOrderRow
                 {
@@ -836,6 +851,24 @@ namespace CMC_Logiwa.Services
         }
 
         private static DateTime? NullableTime(DataRow r, string col) => r.Table.Columns.Contains(col) && r[col] != DBNull.Value ? Convert.ToDateTime(r[col]) : (DateTime?)null;
+        /// <summary>Adds the paging arguments of a list procedure: first row, page size and the sort key (the whole list is sorted by the database).</summary>
+        private static void ApplyPage(Dictionary<string, object> args, PageArgs page)
+        {
+            if (page == null) return;
+            args["@Max"] = page.Size;
+            args["@Offset"] = page.Offset;
+            args["@SortBy"] = string.IsNullOrEmpty(page.SortBy) ? null : page.SortBy;
+            args["@Desc"] = page.Desc;
+        }
+
+        /// <summary>How many rows match the filters (TotalRows of the first row), or the number of rows when the column is missing (script 021 not run yet).</summary>
+        private static int TotalOf(DataTable dt)
+        {
+            if (dt.Rows.Count == 0) return 0;
+            if (!dt.Columns.Contains("TotalRows") || dt.Rows[0]["TotalRows"] == DBNull.Value) return dt.Rows.Count;
+            return Convert.ToInt32(dt.Rows[0]["TotalRows"]);
+        }
+
         private static string Str(DataRow r, string col) => !r.Table.Columns.Contains(col) || r[col] == DBNull.Value ? "" : r[col].ToString();
         private static int Int(DataRow r, string col) => r[col] == DBNull.Value ? 0 : Convert.ToInt32(r[col], CultureInfo.InvariantCulture);
         private static int? NullableInt(DataRow r, string col) => r[col] == DBNull.Value ? (int?)null : Convert.ToInt32(r[col], CultureInfo.InvariantCulture);

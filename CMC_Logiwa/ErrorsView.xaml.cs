@@ -17,10 +17,13 @@ namespace CMC_Logiwa
     {
         private const int MaxRows = 500;
         private bool _loading;
+        private ServerSort _sort;
 
         public ErrorsView()
         {
             InitializeComponent();
+            _sort = new ServerSort(gridErrors, "EventAt", true, () => { pager.Reset(); _ = SearchAsync(); });
+            pager.Changed += async (s, e) => await SearchAsync();
 
             // The last 7 days to start with: the errors that matter are usually recent.
             dpFrom.SelectedDate = DateTime.Today.AddDays(-6);
@@ -34,7 +37,7 @@ namespace CMC_Logiwa
             };
         }
 
-        private async void btnSearch_Click(object sender, RoutedEventArgs e) => await SearchAsync();
+        private async void btnSearch_Click(object sender, RoutedEventArgs e) { pager.Reset(); await SearchAsync(); }
 
         private async void btnClear_Click(object sender, RoutedEventArgs e)
         {
@@ -42,6 +45,7 @@ namespace CMC_Logiwa
             cboClient.SelectedIndex = 0;
             dpFrom.SelectedDate = null;
             dpTo.SelectedDate = null;
+            pager.Reset();
             await SearchAsync();
         }
 
@@ -50,6 +54,7 @@ namespace CMC_Logiwa
             if (e.Key == Key.Enter)
             {
                 e.Handled = true;
+                pager.Reset();
                 await SearchAsync();
             }
         }
@@ -72,14 +77,21 @@ namespace CMC_Logiwa
                 string search = txtSearch.Text;
                 ClientNames.Fill(cboClient, await Task.Run(() => ScreenData.GetClientChoices()));
                 string client = ClientNames.Selected(cboClient);
-                List<ErrorRow> rows = await Task.Run(() => ScreenData.GetErrors(search, from, to, MaxRows, client));
+                PageArgs pageArgs = pager.Args(_sort);
+                PagedList<ErrorRow> rows = await Task.Run(() => ScreenData.GetErrors(search, from, to, MaxRows, client, pageArgs));
+                if (rows.Count == 0 && pager.Page > 0)
+                {
+                    pager.Reset();      // the list got shorter than this page: back to the first page
+                    _loading = false;
+                    await SearchAsync();
+                    return;
+                }
+                pager.SetTotal(rows.Total);
                 gridErrors.ItemsSource = rows;
                 lblEmpty.Text = rows.Count == 0 ? "No errors match.\nChange the tracking number or the dates." : "";
                 lblEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-                lblCount.Text = rows.Count >= MaxRows
-                    ? $"Showing the newest {MaxRows:N0}: narrow the dates or the tracking number to see fewer."
-                    : $"{rows.Count:N0} error(s)";
+                lblCount.Text = $"{rows.Total:N0} error(s) match.";
                 lblCount.Foreground = (Brush)FindResource("MutedBrush");
                 ShowHistory(null);
             }

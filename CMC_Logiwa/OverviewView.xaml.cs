@@ -25,6 +25,7 @@ namespace CMC_Logiwa
         private bool _again;          // a refresh was asked for while one was running
         private bool _ready;          // the controls exist: ignore the change events raised while the XAML loads
         private bool _suppress;       // the code (not the user) is changing a filter control
+        private ServerSort _sort;     // the column the Finished boxes list is sorted by (sorted by the database, one page at a time)
 
         public OverviewView()
         {
@@ -39,6 +40,9 @@ namespace CMC_Logiwa
             chartOperators.ExtraBrush = (Brush)FindResource("DangerBrush");
             chartOperators.LineUnit = " s";
             chartOperators.EmptyText = "No boxes finished in this period.";
+
+            _sort = new ServerSort(gridFinished, "FinishedAt", true, () => { pagerFinished.Reset(); _ = RefreshAsync(); });
+            pagerFinished.Changed += async (s, e) => await RefreshAsync();
 
             _suppress = true;
             cboClient.Items.Add(AllClients);
@@ -62,6 +66,7 @@ namespace CMC_Logiwa
         private async void Filter_Changed(object sender, EventArgs e)
         {
             if (!_ready || _suppress) return;
+            pagerFinished.Reset();
             bool custom = cboPeriod.SelectedIndex == 6;
             pnlFrom.Visibility = pnlTo.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
             await RefreshAsync();
@@ -71,10 +76,11 @@ namespace CMC_Logiwa
         {
             if (e.Key != Key.Enter) return;
             e.Handled = true;
+            pagerFinished.Reset();
             await RefreshAsync();
         }
 
-        private async void btnSearch_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
+        private async void btnSearch_Click(object sender, RoutedEventArgs e) { pagerFinished.Reset(); await RefreshAsync(); }
 
         private async void btnClear_Click(object sender, RoutedEventArgs e)
         {
@@ -85,6 +91,7 @@ namespace CMC_Logiwa
             cboStatus.SelectedIndex = 0;
             pnlFrom.Visibility = pnlTo.Visibility = Visibility.Collapsed;
             _suppress = false;
+            pagerFinished.Reset();
             await RefreshAsync();
         }
 
@@ -97,8 +104,14 @@ namespace CMC_Logiwa
             if (tag == null) return;
             e.Handled = true;
 
+            pagerFinished.Reset();
             _suppress = true;
-            if (tag != "available")
+            if (tag == "period")
+            {
+                // the chosen period, client and search stay as they are (the tile counts them); only the list and the result change
+                cboStatus.SelectedIndex = 1;      // Completed
+            }
+            else if (tag != "available")
             {
                 // the same filters the tile count uses: the period, every client, no search, Completed only
                 cboPeriod.SelectedIndex = tag == "today" ? 0 : tag == "week" ? 3 : 5;
@@ -135,6 +148,8 @@ namespace CMC_Logiwa
             cboStatus.Visibility = finished ? Visibility.Visible : Visibility.Collapsed;
             btnExport.Visibility = finished ? Visibility.Visible : Visibility.Collapsed;
             cboStopMin.Visibility = stops ? Visibility.Visible : Visibility.Collapsed;
+            pagerFinished.Visibility = finished ? Visibility.Visible : Visibility.Collapsed;
+            pagerFinished.Reset();
             await RefreshAsync();
         }
 
@@ -216,7 +231,8 @@ namespace CMC_Logiwa
                 var clientsTask = Task.Run(() => ScreenData.GetDashboardClients());
                 var operatorsTask = Task.Run(() => ScreenData.GetOperators(from, to, search, client));
                 var stopsTask = Task.Run(() => ScreenData.GetStops(from, to, stopMin, search, client));
-                var processedTask = finishedList ? Task.Run(() => ScreenData.GetProcessed(from, to, search, client, status, MaxListed)) : null;
+                PageArgs pageArgs = pagerFinished.Args(_sort);
+                var processedTask = finishedList ? Task.Run(() => ScreenData.GetProcessed(from, to, search, client, status, MaxListed, pageArgs)) : null;
                 var jobsTask = finishedList || stopsList ? null : Task.Run(() => ScreenData.GetAvailableJobs(MaxListed));
 
                 var summary = await summaryTask;
@@ -240,10 +256,16 @@ namespace CMC_Logiwa
                 else if (finishedList)
                 {
                     var rows = await processedTask;
+                    if (rows.Count == 0 && pagerFinished.Page > 0)
+                    {
+                        pagerFinished.Reset();      // the list got shorter than this page: start again from the first page
+                        _again = true;
+                    }
+                    pagerFinished.SetTotal(rows.Total);
                     gridFinished.ItemsSource = rows;
                     lblEmpty.Text = "No boxes match this period and filter.";
                     lblEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                    lblListInfo.Text = rows.Count >= MaxListed ? $"Newest {rows.Count:N0}" : $"{rows.Count:N0} box(es), newest first";
+                    lblListInfo.Text = $"{rows.Total:N0} box(es)";
                 }
                 else
                 {
