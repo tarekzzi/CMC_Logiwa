@@ -24,6 +24,7 @@ namespace CMC_Logiwa
         private readonly ShippedCheckService _shipped = new ShippedCheckService();
 
         private bool OtherMode => TagOf(cboShow) == "Other";
+        private bool ReleasedMode => TagOf(cboShow) == "Released";
 
         public HistoryView()
         {
@@ -45,10 +46,12 @@ namespace CMC_Logiwa
         private async void cboShow_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!IsLoaded) return;
-            bool other = OtherMode;
-            gridHistory.Visibility = other ? Visibility.Collapsed : Visibility.Visible;
+            bool other = OtherMode, released = ReleasedMode;
+            gridHistory.Visibility = other || released ? Visibility.Collapsed : Visibility.Visible;
             gridOther.Visibility = other ? Visibility.Visible : Visibility.Collapsed;
-            cboMachine.IsEnabled = cboLogiwa.IsEnabled = chkDiff.IsEnabled = !other;   // these filters belong to packed boxes
+            gridReleased.Visibility = released ? Visibility.Visible : Visibility.Collapsed;
+            cboMachine.IsEnabled = cboLogiwa.IsEnabled = chkDiff.IsEnabled = !(other || released);   // these filters belong to packed boxes
+            lblFrom.Content = released ? "Released from" : "Received from";
             btnCheck.IsEnabled = false;
             await SearchAsync();
         }
@@ -96,6 +99,21 @@ namespace CMC_Logiwa
             {
                 ClientNames.Fill(cboClient, await Task.Run(() => ScreenData.GetClientChoices()));
                 string client = ClientNames.Selected(cboClient);
+
+                if (ReleasedMode)
+                {
+                    List<ReleasedScanRow> rel = await Task.Run(() => ScreenData.GetReleasedScans(search, from, to, MaxRows, client));
+                    gridReleased.ItemsSource = rel;
+                    lblEmpty.Text = rel.Count == 0 ? "No released orders match.\nChange the filters or widen the dates." : "";
+                    lblEmpty.Visibility = rel.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                    lblCount.Text = rel.Count >= MaxRows
+                        ? $"Showing the newest {MaxRows:N0}: narrow the dates or the filters to see fewer. Export CSV has every match."
+                        : $"{rel.Count:N0} released order(s) listed.";
+                    lblTotals.Text = "Orders an operator moved from manual packing to CMC packing (Release Shipment on the Not CMC orders tab). Kept permanently. The dates are the release dates.";
+                    lblCount.Foreground = (Brush)FindResource("MutedBrush");
+                    ShowHistory(null);
+                    return;
+                }
 
                 if (OtherMode)
                 {
@@ -240,6 +258,22 @@ namespace CMC_Logiwa
             btnExport.IsEnabled = false;
             try
             {
+                if (ReleasedMode)
+                {
+                    var rel = await Task.Run(() => ScreenData.GetReleasedScans(search, from, to, MaxExport, client));
+                    await Task.Run(() =>
+                    {
+                        var sb3 = new System.Text.StringBuilder();
+                        sb3.AppendLine("Released at,Released by,Scanned value,Order,Client,Client code,Order type,Machine result,Logiwa status,Packed at,First scanned,Scanned by,Machine");
+                        foreach (var r in rel)
+                            sb3.AppendLine(string.Join(",", new[] { Csv(r.ReleasedText), Csv(r.ReleasedBy), Csv(r.ScannedValue), Csv(r.OrderCode), Csv(r.ClientDisplay), Csv(r.ClientCode), Csv(r.OrderType), Csv(r.MachineText), Csv(r.LogiwaStatus), Csv(r.CompletedText), Csv(r.ScannedText), Csv(r.ScannedBy), Csv(r.MachineId) }));
+                        System.IO.File.WriteAllText(dlg.FileName, sb3.ToString(), new System.Text.UTF8Encoding(true));
+                    });
+                    lblCount.Text = $"Exported {rel.Count:N0} released order(s) to {System.IO.Path.GetFileName(dlg.FileName)}";
+                    lblCount.Foreground = (Brush)FindResource("MutedBrush");
+                    return;
+                }
+
                 if (OtherMode)
                 {
                     var other = await Task.Run(() => ScreenData.GetOtherOrders(search, from, to, MaxExport, client));
@@ -260,14 +294,14 @@ namespace CMC_Logiwa
                 await Task.Run(() =>
                 {
                     var sb = new System.Text.StringBuilder();
-                    sb.AppendLine("Received (local),Received (UTC),Logiwa (UTC),Tracking number,Order,Client,Client code,Local status,Machine result,Logiwa status,Logiwa state,Difference,Packed at,Length mm,Width mm,Height mm,Weight g,Machine reason,Machine,Operator,Archived,Job");
+                    sb.AppendLine("Received (local),Received (UTC),Logiwa (UTC),Tracking number,Order,Client,Client code,Local status,Machine result,Logiwa status,Logiwa state,Difference,Packed at,Length mm,Width mm,Height mm,Weight g,Machine reason,Machine,Operator,Released by,Released at,Archived,Job");
                     foreach (var r in rows)
                         sb.AppendLine(string.Join(",", new[]
                         {
                             Csv(r.ReceivedText), Csv(r.ReceivedUtcText), Csv(r.LogiwaText), Csv(r.TrackingNumber), Csv(r.OrderCode), Csv(r.ClientDisplay), Csv(r.ClientCode),
                             Csv(r.LocalStatus), Csv(r.MachineResult), Csv(r.LogiwaStatus), Csv(r.LogiwaState), Csv(r.Difference), Csv(r.CompletedText),
                             Csv(r.LengthMm?.ToString()), Csv(r.WidthMm?.ToString()), Csv(r.HeightMm?.ToString()), Csv(r.WeightG?.ToString()),
-                            Csv(r.MachineReason), Csv(r.MachineId), Csv(r.Operator), Csv(r.Archived ? "yes" : ""), Csv(r.PackJobId.ToString())
+                            Csv(r.MachineReason), Csv(r.MachineId), Csv(r.Operator), Csv(r.ReleasedBy), Csv(r.ReleasedText), Csv(r.Archived ? "yes" : ""), Csv(r.PackJobId.ToString())
                         }));
                     System.IO.File.WriteAllText(dlg.FileName, sb.ToString(), new System.Text.UTF8Encoding(true));   // BOM so Excel reads it as UTF-8
                 });

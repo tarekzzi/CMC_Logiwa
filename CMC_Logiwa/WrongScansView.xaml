@@ -1,0 +1,81 @@
+<UserControl x:Class="CMC_Logiwa.WrongScansView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="CheckCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+            <Setter Property="Padding" Value="0,6" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SmallButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+    </UserControl.Resources>
+    <Border Style="{StaticResource Card}" Padding="0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="160" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="20,16,20,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                    <Label Content="Show" Target="{Binding ElementName=cboStatus}" />
+                    <ComboBox x:Name="cboStatus" Width="160" SelectedIndex="0">
+                        <ComboBoxItem Content="Open" Tag="Open" />
+                        <ComboBoxItem Content="Released today" Tag="Released" />
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,14,0">
+                    <Label Content="Order number or scanned value (part of it is enough)" Target="{Binding ElementName=txtSearch}" />
+                    <TextBox x:Name="txtSearch" Width="300" MinHeight="38" VerticalContentAlignment="Center" KeyDown="txtSearch_KeyDown" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Bottom">
+                    <Button x:Name="btnSearch" Content="_Search" Style="{StaticResource PrimaryButton}" MinWidth="100" MinHeight="38" Click="btnSearch_Click" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <Button x:Name="btnAll" Style="{StaticResource SmallButton}" Content="Select all" Click="SelectAll_Click" />
+                    <Button x:Name="btnNone" Style="{StaticResource SmallButton}" Content="Select none" Click="SelectNone_Click" />
+                    <Button x:Name="btnRelease" Content="Release Shipment" MinWidth="140" MinHeight="38" IsEnabled="False" Click="btnRelease_Click" />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock x:Name="lblInfo" Grid.Row="1" Margin="20,0,20,10" TextWrapping="Wrap"
+                       Text="Scans of orders that are not for the CMC (the machine refused them). The list keeps the last 24 hours only. The permanent record of released orders is in History (Show: Release from Manual packing to CMC Packing)." />
+
+            <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
+                <DataGrid x:Name="grid" VerticalScrollBarVisibility="Auto">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="46" CellStyle="{StaticResource CheckCell}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsOpen}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" MinWidth="20" Click="RowCheck_Click" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Scanned" Binding="{Binding ScannedText}" Width="150" />
+                        <DataGridTextColumn Header="Scanned value" Binding="{Binding ScannedValue}" Width="170" />
+                        <DataGridTextColumn Header="Reason" Binding="{Binding ReasonText}" Width="130" />
+                        <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="110" />
+                        <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
+                        <DataGridTextColumn Header="Order type" Binding="{Binding OrderType}" Width="150" />
+                        <DataGridTextColumn Header="Logiwa status" Binding="{Binding LogiwaStatus}" Width="110" />
+                        <DataGridTextColumn Header="Machine" Binding="{Binding MachineId}" Width="80" />
+                        <DataGridTextColumn Header="Scanned by" Binding="{Binding ScannedBy}" Width="110" />
+                        <DataGridTextColumn Header="State" Binding="{Binding Status}" Width="90" />
+                        <DataGridTextColumn Header="Released by" Binding="{Binding ReleasedBy}" Width="110" />
+                        <DataGridTextColumn Header="Released" Binding="{Binding ReleasedText}" Width="140" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

@@ -40,7 +40,7 @@
                     <TextBox x:Name="txtSearch" Tag="Part of a tracking number, job number, order code or client" KeyDown="Filter_KeyDown" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="0,0,14,0">
-                    <Label Content="Received from" Target="{Binding ElementName=dpFrom}" />
+                    <Label x:Name="lblFrom" Content="Received from" Target="{Binding ElementName=dpFrom}" />
                     <DatePicker x:Name="dpFrom" Width="140" MinHeight="38" VerticalContentAlignment="Center" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Margin="0,0,14,0">
@@ -76,9 +76,10 @@
                 <StackPanel Grid.Row="1" Grid.ColumnSpan="6" Orientation="Horizontal" Margin="0,12,0,0">
                     <StackPanel Margin="0,0,16,0">
                         <Label Content="Show" Target="{Binding ElementName=cboShow}" />
-                        <ComboBox x:Name="cboShow" Width="230" SelectedIndex="0" SelectionChanged="cboShow_SelectionChanged">
+                        <ComboBox x:Name="cboShow" Width="330" SelectedIndex="0" SelectionChanged="cboShow_SelectionChanged">
                             <ComboBoxItem Content="CMC boxes" Tag="Cmc" />
                             <ComboBoxItem Content="Other orders (not for the CMC)" Tag="Other" />
+                            <ComboBoxItem Content="Release from Manual packing to CMC Packing" Tag="Released" />
                         </ComboBox>
                     </StackPanel>
                     <StackPanel Margin="0,0,16,0">
@@ -109,6 +110,8 @@
                             <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="200" />
                             <DataGridTextColumn Header="Machine" Binding="{Binding MachineId}" Width="70" />
                             <DataGridTextColumn Header="Operator" Binding="{Binding Operator}" Width="90" />
+                            <DataGridTextColumn Header="Released by" Binding="{Binding ReleasedBy}" Width="110" />
+                            <DataGridTextColumn Header="Released at" Binding="{Binding ReleasedText}" Width="125" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <DataGrid x:Name="gridOther" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
@@ -122,6 +125,22 @@
                             <DataGridTextColumn Header="Status changed (local)" Binding="{Binding StatusText}" Width="160" />
                             <DataGridTextColumn Header="First seen (UTC)" Binding="{Binding FirstSeenUtcText}" Width="125" />
                             <DataGridTextColumn Header="Status changed (UTC)" Binding="{Binding StatusUtcText}" Width="*" MinWidth="125" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <DataGrid x:Name="gridReleased" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Released at" Binding="{Binding ReleasedText}" Width="125" />
+                            <DataGridTextColumn Header="Released by" Binding="{Binding ReleasedBy}" Width="120" />
+                            <DataGridTextColumn Header="Scanned value" Binding="{Binding ScannedValue}" Width="160" />
+                            <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="120" />
+                            <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="140" />
+                            <DataGridTextColumn Header="Order type" Binding="{Binding OrderType}" Width="130" />
+                            <DataGridTextColumn Header="Machine result" Binding="{Binding MachineText}" Width="110" />
+                            <DataGridTextColumn Header="Logiwa status" Binding="{Binding LogiwaStatus}" Width="110" />
+                            <DataGridTextColumn Header="Packed" Binding="{Binding CompletedText}" Width="150" />
+                            <DataGridTextColumn Header="First scanned" Binding="{Binding ScannedText}" Width="125" />
+                            <DataGridTextColumn Header="Scanned by" Binding="{Binding ScannedBy}" Width="110" />
+                            <DataGridTextColumn Header="Machine" Binding="{Binding MachineId}" Width="*" MinWidth="70" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock x:Name="lblEmpty" Style="{StaticResource MutedText}" HorizontalAlignment="Center" VerticalAlignment="Center"

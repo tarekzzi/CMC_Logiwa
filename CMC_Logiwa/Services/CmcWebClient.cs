@@ -25,7 +25,9 @@ namespace CMC_Logiwa.Services
         /// <summary>Accepted (202): the web VM will fetch or resend the label.</summary>
         Accepted,
         /// <summary>404: Logiwa has no order for this tracking number (the web VM looked it up). The request is closed.</summary>
-        NotKnownYet
+        NotKnownYet,
+        /// <summary>409: Logiwa knows the order but it is of another order type (not for the CMC). The request is closed and the scan is listed under Wrong scans.</summary>
+        NotCmcOrder
     }
 
     /// <summary>One measured box waiting to be sent: a row of sp_Outbox_GetNext. Millimetres and grams as the machine reported them.</summary>
@@ -296,14 +298,15 @@ namespace CMC_Logiwa.Services
             }
         }
 
-        public async Task<LabelRequestResult> RequestLabelAsync(string trackingNumber, string machineId, DateTime requestedAtLocal, string warehouseId, CancellationToken ct)
+        public async Task<LabelRequestResult> RequestLabelAsync(string trackingNumber, string machineId, DateTime requestedAtLocal, string warehouseId, CancellationToken ct, bool forced = false)
         {
             string json = JsonConvert.SerializeObject(new
             {
                 trackingNumber,
                 machineId,
                 requestedAt = new DateTimeOffset(requestedAtLocal),
-                warehouseIdentifier = string.IsNullOrWhiteSpace(warehouseId) ? null : warehouseId   // the web VM looks the tracking number up in this warehouse
+                warehouseIdentifier = string.IsNullOrWhiteSpace(warehouseId) ? null : warehouseId,   // the web VM looks the tracking number up in this warehouse
+                forced   // true = an operator released a non-CMC scan: fetch it although the order type is not the CMC one
             });
 
             try
@@ -312,6 +315,7 @@ namespace CMC_Logiwa.Services
                 using (var resp = await _http.PostAsync("api/cmc/label-requests", content, ct).ConfigureAwait(false))
                 {
                     if (resp.StatusCode == HttpStatusCode.NotFound) return LabelRequestResult.NotKnownYet;
+                    if (resp.StatusCode == HttpStatusCode.Conflict) return LabelRequestResult.NotCmcOrder;
                     if (resp.IsSuccessStatusCode) return LabelRequestResult.Accepted;
                     throw new CmcWebException(Describe(resp.StatusCode));
                 }

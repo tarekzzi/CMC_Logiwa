@@ -279,6 +279,10 @@
             <local:ErrorsView x:Name="errors" />
           </TabItem>
 
+          <TabItem Header="Not CMC orders">
+            <local:WrongScansView x:Name="wrongScans" />
+          </TabItem>
+
           <TabItem Header="End of day">
             <local:EndOfDayView x:Name="endOfDay" />
           </TabItem>

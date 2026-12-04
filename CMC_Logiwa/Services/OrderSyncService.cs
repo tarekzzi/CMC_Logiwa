@@ -280,12 +280,23 @@ namespace CMC_Logiwa.Services
                     string machine = row["MachineId"] == DBNull.Value ? _machineId : row["MachineId"].ToString();
                     DateTime requestedAt = Convert.ToDateTime(row["RequestedAt"]);
 
-                    LabelRequestResult outcome = web.RequestLabelAsync(tracking, machine, requestedAt, warehouse, ct).GetAwaiter().GetResult();
+                    LabelRequestResult outcome = web.RequestLabelAsync(tracking, machine, requestedAt, warehouse, ct, row.Table.Columns.Contains("Forced") && row["Forced"] != DBNull.Value && Convert.ToBoolean(row["Forced"])).GetAwaiter().GetResult();
 
                     if (outcome == LabelRequestResult.Accepted)
                     {
                         sql.ExecuteStoredProcedure("dbo.sp_LabelReq_MarkSent", new Dictionary<string, object> { { "@RequestId", id } });
                         OnLog?.Invoke($"INFO: Label requested for {tracking}.");
+                    }
+                    else if (outcome == LabelRequestResult.NotCmcOrder)
+                    {
+                        // The order exists in Logiwa but is of another order type: close the request, list the scan under Wrong scans (the next
+                        // scan of it is refused straight away once its tracking number has been downloaded, which the poll below does).
+                        sql.ExecuteStoredProcedure("dbo.sp_LabelReq_MarkDone", new Dictionary<string, object>
+                            { { "@RequestId", id }, { "@Note", "Not a CMC order." } });
+                        sql.ExecuteStoredProcedure("dbo.sp_WrongScan_AddFromRequest", new Dictionary<string, object>
+                            { { "@Tracking", tracking }, { "@MachineId", machine }, { "@ScannedAt", requestedAt } });
+                        OnLog?.Invoke($"ERROR: {tracking}: not a CMC order, check Logiwa (listed under Not CMC orders).");
+                        Wake();
                     }
                     else
                     {

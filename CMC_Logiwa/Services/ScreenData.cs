@@ -269,6 +269,9 @@ namespace CMC_Logiwa.Services
         public string MachineId { get; set; }
         public string Operator { get; set; }
         public bool Archived { get; set; }
+        public string ReleasedBy { get; set; }
+        public DateTime? ReleasedAt { get; set; }
+        public string ReleasedText => ReleasedAt.HasValue ? ReleasedAt.Value.ToString("yyyy-MM-dd HH:mm") : "";
 
         public bool HasDifference => !string.IsNullOrEmpty(Difference);
         public string ReceivedText => ReceivedAt.ToString("yyyy-MM-dd HH:mm");
@@ -306,6 +309,59 @@ namespace CMC_Logiwa.Services
         public string StatusText => StatusLocal.HasValue ? StatusLocal.Value.ToString("yyyy-MM-dd HH:mm") : "";
         public string FirstSeenUtcText => TimeText.Minutes(FirstSeenUtc);
         public string StatusUtcText => TimeText.Minutes(StatusUtc);
+    }
+
+    /// <summary>One release (Not CMC orders tab, Release Shipment) as listed in History: who moved the order to CMC packing, when, and what the machine did after.</summary>
+    public sealed class ReleasedScanRow
+    {
+        public DateTime? ReleasedAt { get; set; }
+        public string ReleasedBy { get; set; }
+        public DateTime? ScannedAt { get; set; }
+        public string ScannedValue { get; set; }
+        public string ScannedBy { get; set; }
+        public string MachineId { get; set; }
+        public string OrderCode { get; set; }
+        public string ClientCode { get; set; }
+        public string ClientDisplay => string.IsNullOrEmpty(ClientCode) ? "" : ClientNames.Display(ClientCode);
+        public string OrderType { get; set; }
+        public string LogiwaStatus { get; set; }
+        public string MachineResult { get; set; }
+        public DateTime? CompletedAt { get; set; }
+        public string ReleasedText => ReleasedAt.HasValue ? ReleasedAt.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string ScannedText => ScannedAt.HasValue ? ScannedAt.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string CompletedText => CompletedAt.HasValue ? CompletedAt.Value.ToString("yyyy-MM-dd HH:mm:ss") : "";
+        public string MachineText => MachineResult == "NotPacked" ? "Not packed yet" : MachineResult == "InProgress" ? "In progress" : MachineResult;
+    }
+
+    /// <summary>One refused scan of an order that is not for the CMC (Wrong scans tab).</summary>
+    public sealed class WrongScanRow : System.ComponentModel.INotifyPropertyChanged
+    {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+        private bool _isChecked;
+        /// <summary>Ticked in the Not CMC orders list: Release Shipment acts on the ticked rows.</summary>
+        public bool IsChecked
+        {
+            get { return _isChecked; }
+            set { if (_isChecked == value) return; _isChecked = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsChecked))); }
+        }
+        public int WrongScanId { get; set; }
+        public DateTime ScannedAt { get; set; }
+        public string ScannedValue { get; set; }
+        public string Reason { get; set; }
+        public string MachineId { get; set; }
+        public string ScannedBy { get; set; }
+        public string Status { get; set; }
+        public string ReleasedBy { get; set; }
+        public DateTime? ReleasedAt { get; set; }
+        public string OrderCode { get; set; }
+        public string ClientCode { get; set; }
+        public string ClientDisplay => string.IsNullOrEmpty(ClientCode) ? "" : ClientNames.Display(ClientCode);
+        public string OrderType { get; set; }
+        public string LogiwaStatus { get; set; }
+        public string ScannedText => ScannedAt.ToString("yyyy-MM-dd HH:mm:ss");
+        public string ReleasedText => ReleasedAt.HasValue ? ReleasedAt.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string ReasonText => Reason == "NotCmc" ? "Not a CMC order" : Reason;
+        public bool IsOpen => Status == "Open";
     }
 
     /// <summary>The totals above the History list.</summary>
@@ -375,7 +431,7 @@ namespace CMC_Logiwa.Services
             DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_Errors", new Dictionary<string, object>
             {
                 { "@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim() },
-                { "@From", fromDay?.Date },
+                { "@From", fromDay },
                 { "@To", toDay?.Date.AddDays(1) },      // the procedure takes an exclusive end
                 { "@Max", max },
                 { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
@@ -579,9 +635,86 @@ namespace CMC_Logiwa.Services
                     MachineReason = Str(r, "MachineReason"),
                     MachineId = Str(r, "MachineId"),
                     Operator = Str(r, "Operator"),
-                    Archived = Convert.ToBoolean(r["Archived"])
+                    Archived = Convert.ToBoolean(r["Archived"]),
+                    ReleasedBy = Str(r, "ReleasedBy"),
+                    ReleasedAt = NullableTime(r, "ReleasedAt")
                 });
             return list;
+        }
+
+        /// <summary>History tab, "Released from Not CMC": every order an operator moved from manual packing to CMC packing (permanent record).</summary>
+        public static List<ReleasedScanRow> GetReleasedScans(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null)
+        {
+            ClientNames.Refresh();
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_ReleasedScans", new Dictionary<string, object>
+            {
+                { "@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim() },
+                { "@From", fromDay?.Date },
+                { "@To", toDay?.Date.AddDays(1) },
+                { "@Max", max },
+                { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
+            });
+            var list = new List<ReleasedScanRow>();
+            foreach (DataRow r in dt.Rows)
+                list.Add(new ReleasedScanRow
+                {
+                    ReleasedAt = NullableTime(r, "ReleasedAt"),
+                    ReleasedBy = Str(r, "ReleasedBy"),
+                    ScannedAt = NullableTime(r, "ScannedAt"),
+                    ScannedValue = Str(r, "ScannedValue"),
+                    ScannedBy = Str(r, "ScannedBy"),
+                    MachineId = Str(r, "MachineId"),
+                    OrderCode = Str(r, "OrderCode"),
+                    ClientCode = Str(r, "ClientCode"),
+                    OrderType = Str(r, "OrderType"),
+                    LogiwaStatus = Str(r, "LogiwaStatus"),
+                    MachineResult = Str(r, "MachineResult"),
+                    CompletedAt = NullableTime(r, "CompletedAt")
+                });
+            return list;
+        }
+
+        /// <summary>Wrong scans tab: refused scans of orders that are not for the CMC. status: Open, Released or null = both.</summary>
+        public static List<WrongScanRow> GetWrongScans(string status, DateTime? fromDay, DateTime? toDay, int max)
+        {
+            ClientNames.Refresh();
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_WrongScan_List", new Dictionary<string, object>
+            {
+                { "@Status", status },
+                { "@From", fromDay?.Date },
+                { "@To", toDay?.Date.AddDays(1) },
+                { "@Max", max }
+            });
+            var list = new List<WrongScanRow>();
+            foreach (DataRow r in dt.Rows)
+                list.Add(new WrongScanRow
+                {
+                    WrongScanId = Convert.ToInt32(r["WrongScanID"]),
+                    ScannedAt = Convert.ToDateTime(r["ScannedAt"]),
+                    ScannedValue = Str(r, "ScannedValue"),
+                    Reason = Str(r, "Reason"),
+                    MachineId = Str(r, "MachineId"),
+                    ScannedBy = Str(r, "ScannedBy"),
+                    Status = Str(r, "Status"),
+                    ReleasedBy = Str(r, "ReleasedBy"),
+                    ReleasedAt = NullableTime(r, "ReleasedAt"),
+                    OrderCode = Str(r, "OrderCode"),
+                    ClientCode = Str(r, "ClientCode"),
+                    OrderType = Str(r, "OrderType"),
+                    LogiwaStatus = Str(r, "LogiwaStatus")
+                });
+            return list;
+        }
+
+        /// <summary>Any operator may release. Releases every open row of the same scanned value; returns how many rows were released.</summary>
+        public static int ReleaseWrongScan(int wrongScanId, string user)
+        {
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_WrongScan_Release", new Dictionary<string, object>
+            {
+                { "@WrongScanID", wrongScanId },
+                { "@User", user }
+            });
+            return dt.Rows.Count == 0 ? 0 : Convert.ToInt32(dt.Rows[0]["Released"]);
         }
 
         /// <summary>History tab, "Other orders": orders of another Logiwa type that the web service recorded (never packed here).</summary>
@@ -703,7 +836,7 @@ namespace CMC_Logiwa.Services
         }
 
         private static DateTime? NullableTime(DataRow r, string col) => r.Table.Columns.Contains(col) && r[col] != DBNull.Value ? Convert.ToDateTime(r[col]) : (DateTime?)null;
-        private static string Str(DataRow r, string col) => r[col] == DBNull.Value ? "" : r[col].ToString();
+        private static string Str(DataRow r, string col) => !r.Table.Columns.Contains(col) || r[col] == DBNull.Value ? "" : r[col].ToString();
         private static int Int(DataRow r, string col) => r[col] == DBNull.Value ? 0 : Convert.ToInt32(r[col], CultureInfo.InvariantCulture);
         private static int? NullableInt(DataRow r, string col) => r[col] == DBNull.Value ? (int?)null : Convert.ToInt32(r[col], CultureInfo.InvariantCulture);
     }
