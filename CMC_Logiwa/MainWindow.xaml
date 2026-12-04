@@ -287,6 +287,10 @@
             <local:EndOfDayView x:Name="endOfDay" />
           </TabItem>
 
+          <TabItem Header="Cartons">
+            <local:CartonsView x:Name="cartons" />
+          </TabItem>
+
           <TabItem Header="History">
             <local:HistoryView x:Name="history" />
           </TabItem>
