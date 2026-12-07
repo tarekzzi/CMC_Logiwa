@@ -148,8 +148,19 @@ namespace CMC_Logiwa
             _health.RequestCheck();
         }
 
+        private string _catchUpNote;
+        private DateTime _catchUpNoteAt;
+
         private void ShowHealth(BackendHealthState s)
         {
+            if (s.Configured && s.CatchUpRecovered > 0)
+            {
+                _catchUpNote = $"Catch-up: {s.CatchUpRecovered} order change(s) that Logiwa could not deliver by webhook were recovered at {s.CatchUpRunAt:HH:mm} (new orders, cancels or holds sent while the web VM was down).";
+                _catchUpNoteAt = DateTime.Now;
+                AppendLog("WARN: " + _catchUpNote);
+                OrderSyncService.RequestPoll();
+            }
+
             if (!s.Configured)
             {
                 healthBanner.Visibility = Visibility.Collapsed;
@@ -197,6 +208,14 @@ namespace CMC_Logiwa
                 return;
             }
 
+            if (_catchUpNote != null && DateTime.Now - _catchUpNoteAt < TimeSpan.FromHours(1))
+            {
+                healthBanner.Background = Res("AccentSoftBrush");
+                healthBannerText.Foreground = Res("AccentBrush");
+                healthBannerText.Text = _catchUpNote;
+                healthBanner.Visibility = Visibility.Visible;
+                return;
+            }
             healthBanner.Visibility = Visibility.Collapsed;   // all fine (the green bar goes away at the next good check)
         }
 

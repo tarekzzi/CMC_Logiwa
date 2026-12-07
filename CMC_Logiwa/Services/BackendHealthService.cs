@@ -21,6 +21,10 @@ namespace CMC_Logiwa.Services
         public DateTime? LastWebhookAt { get; set; }
         /// <summary>Set on the web VM (Settings > Web VM / Logiwa): how often this PC checks.</summary>
         public int? PcCheckMinutes { get; set; }
+        /// <summary>Catch-up on the web VM (orders Logiwa could not deliver by webhook): last run and what it recovered.</summary>
+        public DateTime? CatchUpLastRunAt { get; set; }
+        public int CatchUpLastRecovered { get; set; }
+        public int CatchUpLastChecked { get; set; }
         public List<BackendProblem> Problems { get; } = new List<BackendProblem>();
     }
 
@@ -38,6 +42,9 @@ namespace CMC_Logiwa.Services
         /// <summary>When the first of the problems just solved started (for "back after ...").</summary>
         public DateTime? DownSince { get; set; }
         public bool Ok => Configured && Problems.Count == 0;
+        /// <summary>The catch-up recovered order changes in a run this PC has not told the operator about yet.</summary>
+        public int CatchUpRecovered { get; set; }
+        public DateTime? CatchUpRunAt { get; set; }
     }
 
     /// <summary>
@@ -63,6 +70,7 @@ namespace CMC_Logiwa.Services
         private Dictionary<string, BackendProblem> _previous = new Dictionary<string, BackendProblem>();
         private DateTime? _unreachableSince;
         private DateTime? _downSince;
+        private DateTime? _catchUpNotifiedRun;
 
         /// <summary>Raised on a worker thread after every check.</summary>
         public event Action<BackendHealthState> OnState;
@@ -136,6 +144,13 @@ namespace CMC_Logiwa.Services
                 using (var web = new CmcWebClient(settings))
                 {
                     BackendHealthReport report = await web.GetHealthAsync(ct).ConfigureAwait(false);
+                    if (report.CatchUpLastRunAt is DateTime cr && report.CatchUpLastRecovered > 0 && cr != _catchUpNotifiedRun
+                        && now - cr < TimeSpan.FromHours(2))
+                    {
+                        state.CatchUpRecovered = report.CatchUpLastRecovered;
+                        state.CatchUpRunAt = cr;
+                        _catchUpNotifiedRun = cr;
+                    }
                     if (report.PcCheckMinutes is int m && m >= 1 && m <= 60) _interval = TimeSpan.FromMinutes(m);
 
                     // Only communication problems arrive here: the web VM cannot reach its database or Logiwa. Quiet periods (no orders,

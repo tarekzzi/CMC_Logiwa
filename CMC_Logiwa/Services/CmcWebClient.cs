@@ -421,6 +421,12 @@ namespace CMC_Logiwa.Services
                     LastWebhookAt = LocalTime(root.Value<string>("lastWebhookAt")),
                     PcCheckMinutes = root.Value<int?>("pcCheckMinutes")
                 };
+                if (root["catchUp"] is JObject cu)
+                {
+                    report.CatchUpLastRunAt = LocalTime(cu.Value<string>("lastRunAt"));
+                    report.CatchUpLastRecovered = cu.Value<int?>("lastRecovered") ?? 0;
+                    report.CatchUpLastChecked = cu.Value<int?>("lastChecked") ?? 0;
+                }
                 foreach (JObject p in (JArray)root["problems"] ?? new JArray())
                     report.Problems.Add(new BackendProblem
                     {
