@@ -616,6 +616,8 @@ namespace CMC_Logiwa
         /// Settings: users, and the database / web service. The users part works while the machine is connected;
         /// changing the database does not (the open connection uses the old one), the window says so.
         /// </summary>
+        private void chkMoreColumns_Changed(object sender, RoutedEventArgs e) => ColumnVisibility.ShowExtra = chkMoreColumns.IsChecked == true;
+
         private async void btnSettings_Click(object sender, RoutedEventArgs e) => await OpenSettingsAsync(machineTab: false);
 
         private async Task OpenSettingsAsync(bool machineTab)

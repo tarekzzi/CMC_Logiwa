@@ -1,6 +1,7 @@
 <UserControl x:Class="CMC_Logiwa.WrongScansView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="clr-namespace:CMC_Logiwa.Services">
     <UserControl.Resources>
         <Style x:Key="CheckCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
             <Setter Property="Padding" Value="0,6" />
@@ -68,11 +69,11 @@
                         <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
                         <DataGridTextColumn Header="Order type" Binding="{Binding OrderType}" Width="150" />
                         <DataGridTextColumn Header="Logiwa status" Binding="{Binding LogiwaStatus}" Width="110" />
-                        <DataGridTextColumn Header="Machine" Binding="{Binding MachineId}" Width="80" />
-                        <DataGridTextColumn Header="Scanned by" Binding="{Binding ScannedBy}" Width="110" />
+                        <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Machine" Binding="{Binding MachineId}" Width="80" />
+                        <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Scanned by" Binding="{Binding ScannedBy}" Width="110" />
                         <DataGridTextColumn Header="State" Binding="{Binding Status}" Width="90" />
-                        <DataGridTextColumn Header="Released by" Binding="{Binding ReleasedBy}" Width="110" />
-                        <DataGridTextColumn Header="Released" Binding="{Binding ReleasedText}" Width="140" />
+                        <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Released by" Binding="{Binding ReleasedBy}" Width="110" />
+                        <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Released" Binding="{Binding ReleasedText}" Width="140" />
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>

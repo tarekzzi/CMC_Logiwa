@@ -1,6 +1,7 @@
 <UserControl x:Class="CMC_Logiwa.OverviewView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="clr-namespace:CMC_Logiwa.Services"
              xmlns:local="clr-namespace:CMC_Logiwa">
     <UserControl.Resources>
         <Style x:Key="StatusCell" TargetType="TextBlock">
@@ -238,8 +239,8 @@
                                     <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="180" />
                                     <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="180" />
                                     <DataGridTextColumn Header="Received (local)" Binding="{Binding ReceivedText}" Width="140" />
-                                    <DataGridTextColumn Header="Received (UTC)" Binding="{Binding ReceivedUtcText}" Width="140" />
-                                    <DataGridTextColumn Header="Logiwa (UTC)" Binding="{Binding LogiwaText}" Width="140" />
+                                    <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Received (UTC)" Binding="{Binding ReceivedUtcText}" Width="140" />
+                                    <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Logiwa (UTC)" Binding="{Binding LogiwaText}" Width="140" />
                                 </DataGrid.Columns>
                             </DataGrid>
                             <DataGrid x:Name="gridStops" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">

@@ -1,6 +1,7 @@
 <UserControl x:Class="CMC_Logiwa.CartonsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="clr-namespace:CMC_Logiwa.Services"
              xmlns:local="clr-namespace:CMC_Logiwa">
     <UserControl.Resources>
         <Style x:Key="NumCell" TargetType="TextBlock">
@@ -113,8 +114,8 @@
                             <DataGridTextColumn Header="Average per box" SortMemberPath="AvgArea" Binding="{Binding AvgAreaText}" Width="130" ElementStyle="{StaticResource NumCell}" />
                             <DataGridTextColumn Header="Average box L x W x H (mm)" Binding="{Binding AvgSizeText}" Width="190" ElementStyle="{StaticResource NumCell}" />
                             <DataGridTextColumn Header="Total carton weight" SortMemberPath="TotalCarton" Binding="{Binding TotalCartonText}" Width="150" ElementStyle="{StaticResource NumCell}" />
-                            <DataGridTextColumn Header="Average weight" SortMemberPath="AvgCarton" Binding="{Binding AvgCartonText}" Width="130" ElementStyle="{StaticResource NumCell}" />
-                            <DataGridTextColumn Header="No area reported" Binding="{Binding NoAreaText}" Width="130" ElementStyle="{StaticResource NumCell}" />
+                            <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Average weight" SortMemberPath="AvgCarton" Binding="{Binding AvgCartonText}" Width="130" ElementStyle="{StaticResource NumCell}" />
+                            <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="No area reported" Binding="{Binding NoAreaText}" Width="130" ElementStyle="{StaticResource NumCell}" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
@@ -133,9 +134,9 @@
                             <DataGridTextColumn Header="Size (mm)" SortMemberPath="Size" Binding="{Binding SizeText}" Width="130" />
                             <DataGridTextColumn Header="Cardboard area" SortMemberPath="Area" Binding="{Binding AreaText}" Width="120" ElementStyle="{StaticResource NumCell}" />
                             <DataGridTextColumn Header="Carton weight" SortMemberPath="CartonWeight" Binding="{Binding CartonText}" Width="110" ElementStyle="{StaticResource NumCell}" />
-                            <DataGridTextColumn Header="Box weight" SortMemberPath="Weight" Binding="{Binding WeightText}" Width="100" ElementStyle="{StaticResource NumCell}" />
-                            <DataGridTextColumn Header="Machine" SortMemberPath="MachineId" Binding="{Binding MachineId}" Width="75" />
-                            <DataGridTextColumn Header="Operator" SortMemberPath="Operator" Binding="{Binding Operator}" Width="110" />
+                            <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Box weight" SortMemberPath="Weight" Binding="{Binding WeightText}" Width="100" ElementStyle="{StaticResource NumCell}" />
+                            <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Machine" SortMemberPath="MachineId" Binding="{Binding MachineId}" Width="75" />
+                            <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Operator" SortMemberPath="Operator" Binding="{Binding Operator}" Width="110" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock x:Name="lblEmpty" Style="{StaticResource MutedText}" HorizontalAlignment="Center" VerticalAlignment="Center"

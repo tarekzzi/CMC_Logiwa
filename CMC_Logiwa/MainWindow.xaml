@@ -98,6 +98,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Grid.Column="0" Text="CMC Logiwa" FontSize="22" FontWeight="SemiBold"
@@ -107,7 +108,11 @@
                 <TextBlock x:Name="lblSession" Grid.Column="2" Style="{StaticResource MutedText}"
                            VerticalAlignment="Center" Margin="0,0,20,0" />
 
-                <Border x:Name="pill" Grid.Column="3" CornerRadius="17" Padding="14,0" Height="34"
+                <CheckBox x:Name="chkMoreColumns" Grid.Column="3" Content="More columns" VerticalAlignment="Center" Margin="0,0,20,0"
+                          ToolTip="Show every column in the report tables (UTC times, machine, operator, release details)"
+                          Checked="chkMoreColumns_Changed" Unchecked="chkMoreColumns_Changed" />
+
+                <Border x:Name="pill" Grid.Column="4" CornerRadius="17" Padding="14,0" Height="34"
                         VerticalAlignment="Center" Margin="0,0,12,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="pillDot" Width="9" Height="9" Margin="0,1,8,0" />
@@ -115,10 +120,10 @@
                     </StackPanel>
                 </Border>
 
-                <Button x:Name="btnSettings" Grid.Column="4" Content="_Settings" MinWidth="88" VerticalAlignment="Center" Margin="0,0,10,0"
+                <Button x:Name="btnSettings" Grid.Column="5" Content="_Settings" MinWidth="88" VerticalAlignment="Center" Margin="0,0,10,0"
                         Style="{StaticResource SecondaryButton}" Click="btnSettings_Click" />
 
-                <Button x:Name="btnExit" Grid.Column="5" Content="E_xit" MinWidth="76" VerticalAlignment="Center"
+                <Button x:Name="btnExit" Grid.Column="6" Content="E_xit" MinWidth="76" VerticalAlignment="Center"
                         Style="{StaticResource SecondaryButton}" Click="btnExit_Click" />
             </Grid>
         </Border>

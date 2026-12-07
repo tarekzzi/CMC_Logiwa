@@ -1,6 +1,7 @@
 <UserControl x:Class="CMC_Logiwa.EndOfDayView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="clr-namespace:CMC_Logiwa.Services">
     <UserControl.Resources>
         <Style x:Key="WrapCell" TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -91,10 +92,10 @@
                                 <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="160" />
                                 <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="190" />
                                 <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
-                                <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="190" />
+                                <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Measured" Binding="{Binding MeasuredText}" Width="190" />
                                 <DataGridTextColumn Header="State" Binding="{Binding StatusText}" Width="80" />
-                                <DataGridTextColumn Header="Tries" Binding="{Binding AttemptCount}" Width="55" />
-                                <DataGridTextColumn Header="Retry helps?" Binding="{Binding RetryText}" Width="95" />
+                                <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Tries" Binding="{Binding AttemptCount}" Width="55" />
+                                <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Retry helps?" Binding="{Binding RetryText}" Width="95" />
                                 <DataGridTextColumn Header="Why it is not in Logiwa" Binding="{Binding Reason}" Width="*" MinWidth="300" ElementStyle="{StaticResource WrapCell}" />
                             </DataGrid.Columns>
                         </DataGrid>
@@ -134,10 +135,10 @@
                                 <DataGridTextColumn Header="Tracking number" Binding="{Binding TrackingNumber}" Width="160" />
                                 <DataGridTextColumn Header="Order" Binding="{Binding OrderCode}" Width="190" />
                                 <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
-                                <DataGridTextColumn Header="Measured" Binding="{Binding MeasuredText}" Width="190" />
+                                <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Measured" Binding="{Binding MeasuredText}" Width="190" />
                                 <DataGridTextColumn Header="State" Binding="{Binding StatusText}" Width="80" />
-                                <DataGridTextColumn Header="Tries" Binding="{Binding AttemptCount}" Width="55" />
-                                <DataGridTextColumn Header="Retry helps?" Binding="{Binding RetryText}" Width="95" />
+                                <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Tries" Binding="{Binding AttemptCount}" Width="55" />
+                                <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Retry helps?" Binding="{Binding RetryText}" Width="95" />
                                 <DataGridTextColumn Header="Why it is not in Logiwa" Binding="{Binding Reason}" Width="*" MinWidth="300" ElementStyle="{StaticResource WrapCell}" />
                             </DataGrid.Columns>
                         </DataGrid>
@@ -218,7 +219,7 @@
                                 <DataGridTextColumn Header="Client" Binding="{Binding ClientDisplay}" Width="150" />
                                 <DataGridTextColumn Header="Boxes" Binding="{Binding BoxesText}" Width="220" />
                                 <DataGridTextColumn Header="State" Binding="{Binding StateText}" Width="80" />
-                                <DataGridTextColumn Header="Tries" Binding="{Binding Attempts}" Width="55" />
+                                <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Tries" Binding="{Binding Attempts}" Width="55" />
                                 <DataGridTextColumn Header="Why it is not marked" Binding="{Binding Reason}" Width="*" MinWidth="300" ElementStyle="{StaticResource WrapCell}" />
                             </DataGrid.Columns>
                         </DataGrid>
