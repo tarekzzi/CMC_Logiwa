@@ -126,6 +126,7 @@ namespace CMC_Logiwa.Services
                     steps.Add(() => SendLabelRequests(sql, web, warehouse, ct));
                 }
                 steps.Add(() => SendResults(sql, web, ct));
+                steps.Add(() => MarkLogiwaErrors(sql, web, ct));
 
                 foreach (var step in steps)
                 {
@@ -386,6 +387,46 @@ namespace CMC_Logiwa.Services
             }
 
             if (webFailure != null) throw webFailure;
+        }
+
+        private DateTime _lastErrorCheck = DateTime.MinValue;
+
+        /// <summary>
+        /// Boxes the web server gave up on because of Logiwa (no license plate, unit it cannot convert) are not End of day work: pushing again
+        /// does not help. They are marked on the local box as a Logiwa error, so they show in the Errors tab (error type Logiwa).
+        /// Checked every 2 minutes, not every cycle.
+        /// </summary>
+        private void MarkLogiwaErrors(SQLManager sql, CmcWebClient web, CancellationToken ct)
+        {
+            if (DateTime.UtcNow - _lastErrorCheck < TimeSpan.FromMinutes(2)) return;
+
+            var items = web.GetUnsentResultsAsync(null, null, ct).GetAwaiter().GetResult();
+            _lastErrorCheck = DateTime.UtcNow;
+
+            foreach (var item in items)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!string.Equals(item.Status, "Failed", StringComparison.OrdinalIgnoreCase) || item.PackJobId <= 0) continue;
+
+                string text;
+                if (item.ReasonCode == "NoPlate") text = "Logiwa has no license plate for this box: weight and size were not written to Logiwa.";
+                else if (item.ReasonCode == "UnknownUnit") text = "The Logiwa plate uses a weight or size unit that cannot be converted: weight and size were not written to Logiwa.";
+                else continue;
+
+                try
+                {
+                    DataTable r = sql.ExecuteStoredProcedure("dbo.sp_Errors_MarkLogiwa", new Dictionary<string, object>
+                        { { "@Tracking", item.TrackingNumber }, { "@PackJobID", item.PackJobId }, { "@Text", text } });
+                    if (r.Rows.Count > 0 && Convert.ToInt32(r.Rows[0]["Marked"]) > 0)
+                        OnLog?.Invoke($"WARN: {item.TrackingNumber}: {text} Added to the Errors list.");
+                }
+                catch (Exception)
+                {
+                    // Script 023 not installed yet, or the database is down: the next check tries again.
+                    _lastErrorCheck = DateTime.MinValue;
+                    return;
+                }
+            }
         }
 
         private static int IntOrZero(object value) => value == DBNull.Value ? 0 : Convert.ToInt32(value);

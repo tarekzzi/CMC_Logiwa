@@ -63,8 +63,8 @@ namespace CMC_Logiwa.Services
         public DateTime ResumedAt { get; set; }
         public int Seconds { get; set; }
 
-        public string StoppedText => StoppedAt.ToString("yyyy-MM-dd HH:mm:ss");
-        public string ResumedText => ResumedAt.ToString("yyyy-MM-dd HH:mm:ss");
+        public string StoppedText => StoppedAt.ToString("dd'/'MM'/'yyyy HH:mm:ss");
+        public string ResumedText => ResumedAt.ToString("dd'/'MM'/'yyyy HH:mm:ss");
         public string LengthText => Seconds >= 3600 ? $"{Seconds / 3600} h {Seconds % 3600 / 60} min" : $"{Seconds / 60} min {Seconds % 60} s";
     }
 
@@ -86,7 +86,7 @@ namespace CMC_Logiwa.Services
         public int? HeightMm { get; set; }
         public int? WeightG { get; set; }
 
-        public string FinishedText => FinishedAt.ToString("yyyy-MM-dd HH:mm:ss");
+        public string FinishedText => FinishedAt.ToString("dd'/'MM'/'yyyy HH:mm:ss");
         public string DurationText => DurationSec.HasValue ? DurationSec.Value + " s" : "";
         public string SizeText => LengthMm > 0 && WidthMm > 0 && HeightMm > 0 ? $"{LengthMm} x {WidthMm} x {HeightMm}" : "";
         public string WeightText => WeightG > 0 ? WeightG + " g" : "";
@@ -168,7 +168,7 @@ namespace CMC_Logiwa.Services
     /// <summary>The same moment is shown three ways: local time on this PC, UTC, and the time Logiwa recorded (UTC). Blank when unknown (boxes stored before the Logiwa time was kept).</summary>
     public static class TimeText
     {
-        public static string Minutes(DateTime? t) => t.HasValue ? t.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public static string Minutes(DateTime? t) => t.HasValue ? t.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "";
     }
 
     /// <summary>One job that a scan would accept right now.</summary>
@@ -181,13 +181,45 @@ namespace CMC_Logiwa.Services
         public DateTime ReceivedAt { get; set; }
         public DateTime? ReceivedUtc { get; set; }
         public DateTime? LogiwaAt { get; set; }
-        public string ReceivedText => ReceivedAt.ToString("yyyy-MM-dd HH:mm");
+        public string ReceivedText => ReceivedAt.ToString("dd'/'MM'/'yyyy HH:mm");
         public string ReceivedUtcText => TimeText.Minutes(ReceivedUtc);
         public string LogiwaText => TimeText.Minutes(LogiwaAt);
     }
 
     /// <summary>One box that did not pack (Failed or Removed), with the reason the machine gave.</summary>
-    public sealed class ErrorRow
+    public sealed class LocalUnsentItem
+    {
+        public int PackJobId { get; set; }
+        public string TrackingNumber { get; set; }
+        public string OrderCode { get; set; }
+        public string ClientCode { get; set; }
+        public string ClientDisplay => ClientNames.Display(ClientCode);
+        public DateTime? CompletedAt { get; set; }
+        public int BoxWeightG { get; set; }
+        public int LengthMm { get; set; }
+        public int WidthMm { get; set; }
+        public int HeightMm { get; set; }
+        public int Attempts { get; set; }
+        public string LastError { get; set; }
+        public DateTime? LastAttemptAt { get; set; }
+        public DateTime? NextAttemptAt { get; set; }
+        public string Key => TrackingNumber + "|" + PackJobId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        public string MeasuredText => $"{LengthMm} x {WidthMm} x {HeightMm} mm, {BoxWeightG} g";
+        public string Reason => Attempts == 0 || string.IsNullOrWhiteSpace(LastError)
+            ? "Waiting to be sent to the web server."
+            : "The web server could not be reached or answered with an error (" + LastError.Trim() + "). This PC tries again by itself"
+              + (NextAttemptAt.HasValue ? " (next try " + NextAttemptAt.Value.ToString("HH:mm:ss") + ")." : ".");
+    }
+
+    public sealed class ErrorCounts
+    {
+        public int Total { get; set; }
+        public int Today { get; set; }
+        public int Week { get; set; }
+        public int Month { get; set; }
+    }
+
+    public sealed class ErrorRow : System.ComponentModel.INotifyPropertyChanged
     {
         public int PackJobId { get; set; }
         public string TrackingNumber { get; set; }
@@ -195,6 +227,17 @@ namespace CMC_Logiwa.Services
         public string ClientCode { get; set; }
         public string ClientDisplay => ClientNames.Display(ClientCode);
         public string Status { get; set; }
+        /// <summary>Who the problem belongs to: CMC (the machine failed or removed the box) or Logiwa (Logiwa rejected the weight and size).</summary>
+        public string ErrorSource { get; set; }
+        public bool Cleared { get; set; }
+        public string ClearedText => Cleared ? "cleared" : "";
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+        private bool _isChecked;
+        public bool IsChecked
+        {
+            get { return _isChecked; }
+            set { if (_isChecked == value) return; _isChecked = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsChecked))); }
+        }
         public DateTime EventAt { get; set; }
         public DateTime? ReceivedAt { get; set; }
         public DateTime? ReceivedUtc { get; set; }
@@ -213,7 +256,7 @@ namespace CMC_Logiwa.Services
         public bool IsCurrent { get; set; }
         public bool Archived { get; set; }
 
-        public string EventAtText => EventAt.ToString("yyyy-MM-dd HH:mm:ss");
+        public string EventAtText => EventAt.ToString("dd'/'MM'/'yyyy HH:mm:ss");
 
         /// <summary>"300 x 200 x 100 mm, 3200 g", or empty when the machine measured nothing (a zero size is not a measurement).</summary>
         public string MeasuredText
@@ -239,8 +282,8 @@ namespace CMC_Logiwa.Services
         public string UserName { get; set; }
         public string MachineId { get; set; }
         public string EventAtText => EventAt.ToString("HH:mm:ss.fff");
-        public string DateText => EventAt.ToString("yyyy-MM-dd");
-        public string DateTimeText => EventAt.ToString("yyyy-MM-dd HH:mm:ss");
+        public string DateText => EventAt.ToString("dd'/'MM'/'yyyy");
+        public string DateTimeText => EventAt.ToString("dd'/'MM'/'yyyy HH:mm:ss");
     }
 
     /// <summary>One box in the History tab: what the machine did and what Logiwa says.</summary>
@@ -271,13 +314,13 @@ namespace CMC_Logiwa.Services
         public bool Archived { get; set; }
         public string ReleasedBy { get; set; }
         public DateTime? ReleasedAt { get; set; }
-        public string ReleasedText => ReleasedAt.HasValue ? ReleasedAt.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string ReleasedText => ReleasedAt.HasValue ? ReleasedAt.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "";
 
         public bool HasDifference => !string.IsNullOrEmpty(Difference);
-        public string ReceivedText => ReceivedAt.ToString("yyyy-MM-dd HH:mm");
+        public string ReceivedText => ReceivedAt.ToString("dd'/'MM'/'yyyy HH:mm");
         public string ReceivedUtcText => TimeText.Minutes(ReceivedUtc);
         public string LogiwaText => TimeText.Minutes(LogiwaAt);
-        public string CompletedText => CompletedAt.HasValue ? CompletedAt.Value.ToString("yyyy-MM-dd HH:mm:ss") : "";
+        public string CompletedText => CompletedAt.HasValue ? CompletedAt.Value.ToString("dd'/'MM'/'yyyy HH:mm:ss") : "";
         public string MachineText => MachineResult == "NotPacked" ? "Not packed" : MachineResult == "InProgress" ? "In progress" : MachineResult;
         public string MeasuredText
         {
@@ -305,8 +348,8 @@ namespace CMC_Logiwa.Services
         public DateTime? StatusLocal { get; set; }
         public DateTime? FirstSeenUtc { get; set; }
         public DateTime? StatusUtc { get; set; }
-        public string FirstSeenText => FirstSeenLocal.HasValue ? FirstSeenLocal.Value.ToString("yyyy-MM-dd HH:mm") : "";
-        public string StatusText => StatusLocal.HasValue ? StatusLocal.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string FirstSeenText => FirstSeenLocal.HasValue ? FirstSeenLocal.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "";
+        public string StatusText => StatusLocal.HasValue ? StatusLocal.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "";
         public string FirstSeenUtcText => TimeText.Minutes(FirstSeenUtc);
         public string StatusUtcText => TimeText.Minutes(StatusUtc);
     }
@@ -327,9 +370,9 @@ namespace CMC_Logiwa.Services
         public string LogiwaStatus { get; set; }
         public string MachineResult { get; set; }
         public DateTime? CompletedAt { get; set; }
-        public string ReleasedText => ReleasedAt.HasValue ? ReleasedAt.Value.ToString("yyyy-MM-dd HH:mm") : "";
-        public string ScannedText => ScannedAt.HasValue ? ScannedAt.Value.ToString("yyyy-MM-dd HH:mm") : "";
-        public string CompletedText => CompletedAt.HasValue ? CompletedAt.Value.ToString("yyyy-MM-dd HH:mm:ss") : "";
+        public string ReleasedText => ReleasedAt.HasValue ? ReleasedAt.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "";
+        public string ScannedText => ScannedAt.HasValue ? ScannedAt.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "";
+        public string CompletedText => CompletedAt.HasValue ? CompletedAt.Value.ToString("dd'/'MM'/'yyyy HH:mm:ss") : "";
         public string MachineText => MachineResult == "NotPacked" ? "Not packed yet" : MachineResult == "InProgress" ? "In progress" : MachineResult;
     }
 
@@ -364,8 +407,8 @@ namespace CMC_Logiwa.Services
         public string ClientDisplay => string.IsNullOrEmpty(ClientCode) ? "" : ClientNames.Display(ClientCode);
         public string OrderType { get; set; }
         public string LogiwaStatus { get; set; }
-        public string ScannedText => ScannedAt.ToString("yyyy-MM-dd HH:mm:ss");
-        public string ReleasedText => ReleasedAt.HasValue ? ReleasedAt.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string ScannedText => ScannedAt.ToString("dd'/'MM'/'yyyy HH:mm:ss");
+        public string ReleasedText => ReleasedAt.HasValue ? ReleasedAt.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "";
         public string ReasonText => Reason == "NotCmc" ? "Not a CMC order" : Reason;
         public bool IsOpen => Status == "Open";
     }
@@ -412,6 +455,60 @@ namespace CMC_Logiwa.Services
             return c;
         }
 
+        /// <summary>Boxes this PC has finished but not yet delivered to the web server (it was down or answered with an error). Empty when script 023 is not installed.</summary>
+        public static List<LocalUnsentItem> GetLocalUnsent()
+        {
+            var list = new List<LocalUnsentItem>();
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_Outbox_ListUnsent", null);
+            foreach (DataRow r in dt.Rows)
+                list.Add(new LocalUnsentItem
+                {
+                    PackJobId = Convert.ToInt32(r["PackJobID"]),
+                    TrackingNumber = Str(r, "TrackingNumber"),
+                    OrderCode = Str(r, "OrderCode"),
+                    ClientCode = Str(r, "ClientCode"),
+                    CompletedAt = NullableTime(r, "CompletedAt"),
+                    BoxWeightG = r["BoxWeightG"] == DBNull.Value ? 0 : Convert.ToInt32(r["BoxWeightG"]),
+                    LengthMm = r["LengthMm"] == DBNull.Value ? 0 : Convert.ToInt32(r["LengthMm"]),
+                    WidthMm = r["WidthMm"] == DBNull.Value ? 0 : Convert.ToInt32(r["WidthMm"]),
+                    HeightMm = r["HeightMm"] == DBNull.Value ? 0 : Convert.ToInt32(r["HeightMm"]),
+                    Attempts = r["PushAttempts"] == DBNull.Value ? 0 : Convert.ToInt32(r["PushAttempts"]),
+                    LastError = Str(r, "PushLastError"),
+                    LastAttemptAt = NullableTime(r, "PushLastAttemptAt"),
+                    NextAttemptAt = NullableTime(r, "PushNextAt")
+                });
+            return list;
+        }
+
+        /// <summary>Makes the given boxes due at the next sync.</summary>
+        public static void RetryLocalNow(IEnumerable<int> packJobIds)
+        {
+            new SQLManager().ExecuteStoredProcedure("dbo.sp_Outbox_RetryNow", new Dictionary<string, object> { { "@Ids", string.Join(",", packJobIds) } });
+        }
+
+        /// <summary>Errors not cleared yet (the Errors tile on Overview). Null when script 023 is not installed.</summary>
+        public static ErrorCounts GetErrorCounts(DateTime now)
+        {
+            PeriodStarts(now, out var today, out var week, out var month);
+            try
+            {
+                DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_Errors_Counts", new Dictionary<string, object>
+                    { { "@TodayStart", today }, { "@WeekStart", week }, { "@MonthStart", month } });
+                if (dt.Rows.Count == 0) return new ErrorCounts();
+                DataRow r = dt.Rows[0];
+                return new ErrorCounts { Total = Int(r, "Total"), Today = Int(r, "Today"), Week = Int(r, "Week"), Month = Int(r, "Month") };
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>Clears the errors (hides them from the Errors tab and the tile; nothing is deleted).</summary>
+        public static int ClearErrors(IEnumerable<int> packJobIds, string user)
+        {
+            DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_Errors_Clear", new Dictionary<string, object>
+                { { "@Ids", string.Join(",", packJobIds) }, { "@User", user } });
+            return dt.Rows.Count == 0 ? 0 : Int(dt.Rows[0], "Cleared");
+        }
+
         public static List<AvailableJob> GetAvailableJobs(int max)
         {
             DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_AvailableJobs", new Dictionary<string, object> { { "@Max", max } });
@@ -432,7 +529,7 @@ namespace CMC_Logiwa.Services
         /// <param name="search">Part of a tracking number, job number or order code; empty = all.</param>
         /// <param name="fromDay">First day to include (local), or null.</param>
         /// <param name="toDay">Last day to include (local), or null.</param>
-        public static PagedList<ErrorRow> GetErrors(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null, PageArgs page = null)
+        public static PagedList<ErrorRow> GetErrors(string search, DateTime? fromDay, DateTime? toDay, int max, string client = null, PageArgs page = null, bool showCleared = false)
         {
             var args = new Dictionary<string, object>
             {
@@ -440,7 +537,8 @@ namespace CMC_Logiwa.Services
                 { "@From", fromDay },
                 { "@To", toDay?.Date.AddDays(1) },      // the procedure takes an exclusive end
                 { "@Max", max },
-                { "@Client", string.IsNullOrWhiteSpace(client) ? null : client }
+                { "@Client", string.IsNullOrWhiteSpace(client) ? null : client },
+                { "@ShowCleared", showCleared }
             };
             ApplyPage(args, page);
             DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_List_Errors", args);
@@ -454,6 +552,8 @@ namespace CMC_Logiwa.Services
                     OrderCode = Str(r, "OrderCode"),
                     ClientCode = Str(r, "ClientCode"),
                     Status = Str(r, "OrderStatus"),
+                    ErrorSource = dt.Columns.Contains("ErrorSource") ? Str(r, "ErrorSource") : "CMC",
+                    Cleared = dt.Columns.Contains("Cleared") && r["Cleared"] != DBNull.Value && Convert.ToBoolean(r["Cleared"]),
                     EventAt = Convert.ToDateTime(r["EventAt"]),
                     ReceivedAt = NullableTime(r, "ReceivedAt"),
                     ReceivedUtc = NullableTime(r, "ReceivedUtc"),

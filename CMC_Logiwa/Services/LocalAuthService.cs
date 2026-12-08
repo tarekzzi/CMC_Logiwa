@@ -16,8 +16,8 @@ namespace CMC_Logiwa.Services
 
         public string StatusText => IsActive ? "Active" : "Switched off";
         public string RoleText => IsAdmin ? "Administrator" : "Operator";
-        public string CreatedText => CreatedAt.ToString("yyyy-MM-dd");
-        public string LastLoginText => LastLoginAt.HasValue ? LastLoginAt.Value.ToString("yyyy-MM-dd HH:mm") : "never";
+        public string CreatedText => CreatedAt.ToString("dd'/'MM'/'yyyy");
+        public string LastLoginText => LastLoginAt.HasValue ? LastLoginAt.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "never";
     }
 
     /// <summary>

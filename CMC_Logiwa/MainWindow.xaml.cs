@@ -234,7 +234,6 @@ namespace CMC_Logiwa
             _sync = new OrderSyncService(txtMachineId.Text.Trim());
             _sync.OnLog += AppendLog;
             _sync.OnStatus += s => Dispatcher.BeginInvoke(new Action(() => ShowSyncStatus(s)));
-            _sync.StatusChanged += () => Dispatcher.BeginInvoke(new Action(async () => await overview.RefreshAsync()));
             _sync.Start();
         }
 
@@ -840,9 +839,6 @@ namespace CMC_Logiwa
                     AppendLog($"ERROR: Logiwa check stopped after {s.Asked} order(s): {s.Error}");
                 else if (s.Asked > 0)
                     AppendLog($"INFO: Logiwa check done: {s.Asked} open order(s) checked, {s.Marked} already finished in Logiwa (shipped, cancelled ...), {s.Cleared} offered again, {s.NoAnswer} without an answer.");
-
-                if (s.Marked > 0 || s.Cleared > 0)
-                    await Dispatcher.InvokeAsync(() => overview.RefreshAsync()).Task.Unwrap();
             }
             catch (Exception ex)
             {

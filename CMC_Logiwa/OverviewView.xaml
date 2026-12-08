@@ -22,7 +22,7 @@
         <StackPanel Margin="0,0,6,0">
 
             <!-- Counts: available now, processed today / week / month -->
-            <UniformGrid Columns="4" Rows="1">
+            <UniformGrid Columns="5" Rows="1">
                 <Border Style="{StaticResource Card}" Margin="0,0,16,0" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2" Cursor="Hand" Tag="available" ToolTip="Click to list the jobs available to process" MouseLeftButtonUp="Tile_Click" Background="Transparent">
                     <StackPanel>
                         <TextBlock Text="Available to process" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
@@ -35,7 +35,6 @@
                     <StackPanel>
                         <TextBlock Text="Processed today" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
                         <TextBlock x:Name="numToday" Text="–" Style="{StaticResource BigNumber}" Margin="0,6,0,2" />
-                        <TextBlock x:Name="subToday" Style="{StaticResource MutedText}" FontSize="12.5" Cursor="Hand" ToolTip="Click to open the Errors tab" MouseLeftButtonUp="Problems_Click" />
                     </StackPanel>
                 </Border>
 
@@ -43,7 +42,6 @@
                     <StackPanel>
                         <TextBlock Text="Processed this week" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
                         <TextBlock x:Name="numWeek" Text="–" Style="{StaticResource BigNumber}" Margin="0,6,0,2" />
-                        <TextBlock x:Name="subWeek" Style="{StaticResource MutedText}" FontSize="12.5" Cursor="Hand" ToolTip="Click to open the Errors tab" MouseLeftButtonUp="Problems_Click" />
                     </StackPanel>
                 </Border>
 
@@ -51,7 +49,14 @@
                     <StackPanel>
                         <TextBlock Text="Processed this month" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
                         <TextBlock x:Name="numMonth" Text="–" Style="{StaticResource BigNumber}" Margin="0,6,0,2" />
-                        <TextBlock x:Name="subMonth" Style="{StaticResource MutedText}" FontSize="12.5" Cursor="Hand" ToolTip="Click to open the Errors tab" MouseLeftButtonUp="Problems_Click" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="16,0,0,0" Cursor="Hand" ToolTip="Click to open the Errors tab" MouseLeftButtonUp="Problems_Click" Background="Transparent">
+                    <StackPanel>
+                        <TextBlock Text="Errors" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
+                        <TextBlock x:Name="numErrors" Text="–" Style="{StaticResource BigNumber}" Margin="0,6,0,2" />
+                        <TextBlock x:Name="subErrors" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </UniformGrid>
@@ -116,7 +121,7 @@
                     <StackPanel>
                         <TextBlock x:Name="lblPeriodCompleted" Text="Boxes completed" Style="{StaticResource MutedText}" FontWeight="SemiBold" />
                         <TextBlock x:Name="numCompleted" Text="–" Style="{StaticResource BigNumber}" Margin="0,6,0,2" />
-                        <TextBlock x:Name="subCompleted" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" Cursor="Hand" ToolTip="Click to open the Errors tab" MouseLeftButtonUp="Problems_Click" />
+                        <TextBlock x:Name="subCompleted" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}" Margin="0,0,16,0">

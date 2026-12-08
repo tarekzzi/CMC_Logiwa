@@ -218,7 +218,7 @@ namespace CMC_Logiwa
             }
 
             bool any = events != null && events.Count > 0;
-            string checkedText = row.LogiwaCheckedAt.HasValue ? $" Logiwa status stored {row.LogiwaCheckedAt.Value:yyyy-MM-dd HH:mm}." : "";
+            string checkedText = row.LogiwaCheckedAt.HasValue ? $" Logiwa status stored {row.LogiwaCheckedAt.Value:dd'/'MM'/'yyyy HH:mm}." : "";
             lblHistoryTitle.Text = (any
                 ? $"History of {row.TrackingNumber} (job {row.PackJobId}){(row.Archived ? ", archived" : "")}."
                 : $"No steps were recorded for {row.TrackingNumber} (job {row.PackJobId}).") + checkedText;

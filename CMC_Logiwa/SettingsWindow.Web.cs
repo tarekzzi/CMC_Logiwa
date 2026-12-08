@@ -123,7 +123,7 @@ namespace CMC_Logiwa
             foreach (JObject c in changes)
             {
                 DateTimeOffset.TryParse(c.Value<string>("changedAt"), out var at);
-                recent.Children.Add(Muted($"{at.LocalDateTime:yyyy-MM-dd HH:mm}  {c.Value<string>("changedBy")}" +
+                recent.Children.Add(Muted($"{at.LocalDateTime:dd'/'MM'/'yyyy HH:mm}  {c.Value<string>("changedBy")}" +
                                           (string.IsNullOrEmpty(c.Value<string>("machineId")) ? "" : $" (machine {c.Value<string>("machineId")})") +
                                           $"  ·  {c.Value<string>("key")}: {Short(c.Value<string>("oldValue"))} → {Short(c.Value<string>("newValue"))}", 12.5));
             }

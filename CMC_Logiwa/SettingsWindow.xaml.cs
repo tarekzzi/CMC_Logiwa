@@ -142,7 +142,7 @@ namespace CMC_Logiwa
             }
             else
             {
-                lblMachineHint.Text = m.UpdatedAt.HasValue ? $"Last saved {m.UpdatedAt:yyyy-MM-dd HH:mm}" + (string.IsNullOrEmpty(m.UpdatedBy) ? "" : " by " + m.UpdatedBy) + "." : "";
+                lblMachineHint.Text = m.UpdatedAt.HasValue ? $"Last saved {m.UpdatedAt:dd'/'MM'/'yyyy HH:mm}" + (string.IsNullOrEmpty(m.UpdatedBy) ? "" : " by " + m.UpdatedBy) + "." : "";
                 lblMachineHint.Foreground = (Brush)FindResource("MutedBrush");
             }
 

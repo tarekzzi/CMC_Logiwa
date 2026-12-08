@@ -20,7 +20,6 @@ namespace CMC_Logiwa
         private const int MaxListed = 500;
         private const string AllClients = "All clients";
 
-        private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         private bool _refreshing;
         private bool _again;          // a refresh was asked for while one was running
         private bool _ready;          // the controls exist: ignore the change events raised while the XAML loads
@@ -52,13 +51,11 @@ namespace CMC_Logiwa
             _suppress = false;
             _ready = true;
 
-            _timer.Tick += async (s, e) => await RefreshAsync();
+            IsVisibleChanged += async (s, e) => { if (IsVisible) await RefreshAsync(); };   // the numbers refresh when the tab is opened, not on a timer
             Loaded += async (s, e) =>
             {
                 await RefreshAsync();
-                _timer.Start();
             };
-            Unloaded += (s, e) => _timer.Stop();
         }
 
         // ===== Filter events =====
@@ -177,7 +174,7 @@ namespace CMC_Logiwa
                     from = dpFrom.SelectedDate.Value.Date;
                     toExclusive = dpTo.SelectedDate.Value.Date.AddDays(1);
                     if (toExclusive <= from) return false;
-                    title = $"{from:yyyy-MM-dd} to {toExclusive.AddDays(-1):yyyy-MM-dd}";
+                    title = $"{from:dd'/'MM'/'yyyy} to {toExclusive.AddDays(-1):dd'/'MM'/'yyyy}";
                     break;
             }
             return true;
@@ -210,6 +207,7 @@ namespace CMC_Logiwa
                 DateTime now = DateTime.Now;
                 var counts = await Task.Run(() => ScreenData.GetCounts(now));
                 ShowCounts(counts);
+                ShowErrorCounts(await Task.Run(() => ScreenData.GetErrorCounts(now)));
 
                 if (!TryGetPeriod(out DateTime from, out DateTime to, out string title))
                 {
@@ -301,6 +299,19 @@ namespace CMC_Logiwa
             _suppress = false;
         }
 
+        private void ShowErrorCounts(ErrorCounts e)
+        {
+            if (e == null)
+            {
+                numErrors.Text = "–";
+                subErrors.Text = "Not available (database script 023 not installed)";
+                return;
+            }
+            numErrors.Text = e.Total.ToString("N0");
+            numErrors.Foreground = e.Total == 0 ? (Brush)FindResource("SuccessBrush") : (Brush)FindResource("DangerBrush");
+            subErrors.Text = e.Total == 0 ? "No errors to look at" : $"Today {e.Today:N0}  ·  this week {e.Week:N0}  ·  this month {e.Month:N0}";
+        }
+
         private void ShowCounts(DashboardCounts counts)
         {
             numAvailable.Text = counts.Available.ToString("N0");
@@ -311,12 +322,6 @@ namespace CMC_Logiwa
             numToday.Text = counts.ProcessedToday.ToString("N0");
             numWeek.Text = counts.ProcessedWeek.ToString("N0");
             numMonth.Text = counts.ProcessedMonth.ToString("N0");
-            subToday.Text = Problems(counts.ProblemsToday);
-            subWeek.Text = Problems(counts.ProblemsWeek);
-            subMonth.Text = Problems(counts.ProblemsMonth);
-            subToday.Foreground = ProblemBrush(counts.ProblemsToday);
-            subWeek.Foreground = ProblemBrush(counts.ProblemsWeek);
-            subMonth.Foreground = ProblemBrush(counts.ProblemsMonth);
         }
 
         private void ShowSummary(DashboardSummary s, string title, DateTime from, DateTime to, DateTime now)
@@ -355,7 +360,7 @@ namespace CMC_Logiwa
             if (s.PeakHour.HasValue)
             {
                 numPeak.Text = s.PeakCount.ToString("N0") + " boxes";
-                subPeak.Text = $"{s.PeakHour.Value:HH:mm}–{s.PeakHour.Value.AddHours(1):HH:mm}" + (s.PeakHour.Value.Date != DateTime.Today ? $" on {s.PeakHour.Value:yyyy-MM-dd}" : "");
+                subPeak.Text = $"{s.PeakHour.Value:HH:mm}–{s.PeakHour.Value.AddHours(1):HH:mm}" + (s.PeakHour.Value.Date != DateTime.Today ? $" on {s.PeakHour.Value:dd'/'MM'/'yyyy}" : "");
             }
             else
             {
@@ -454,7 +459,7 @@ namespace CMC_Logiwa
 
             bool shortDays = !hourly && series.Count <= 8;
             string Label(DateTime d) => hourly ? d.ToString("HH") : shortDays ? d.ToString("ddd d") : d.ToString("d MMM");
-            string Span(DateTime d) => hourly ? $"{d:yyyy-MM-dd HH:00}–{d.AddHours(1):HH:00}" : d.ToString("ddd yyyy-MM-dd");
+            string Span(DateTime d) => hourly ? $"{d:dd'/'MM'/'yyyy HH:00}–{d.AddHours(1):HH:00}" : d.ToString("ddd dd'/'MM'/'yyyy");
 
             lblChart1.Text = hourly ? "Boxes completed per hour" : "Boxes completed per day";
             lblChart2.Text = hourly ? "Average time per box per hour (seconds)" : "Average time per box per day (seconds)";
@@ -475,7 +480,7 @@ namespace CMC_Logiwa
             }));
         }
 
-        private static string Problems(int n) => n == 0 ? "no problems" : n == 1 ? "1 problem (see Errors)" : $"{n:N0} problems (see Errors)";
+        private static string Problems(int n) => n == 0 ? "no problems" : n == 1 ? "1 problem" : $"{n:N0} problems";
 
         private Brush ProblemBrush(int n) => (Brush)FindResource(n == 0 ? "MutedBrush" : "DangerBrush");
     }

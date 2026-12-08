@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -75,10 +76,11 @@ namespace CMC_Logiwa
             try
             {
                 string search = txtSearch.Text;
+                bool showCleared = chkShowCleared.IsChecked == true;
                 ClientNames.Fill(cboClient, await Task.Run(() => ScreenData.GetClientChoices()));
                 string client = ClientNames.Selected(cboClient);
                 PageArgs pageArgs = pager.Args(_sort);
-                PagedList<ErrorRow> rows = await Task.Run(() => ScreenData.GetErrors(search, from, to, MaxRows, client, pageArgs));
+                PagedList<ErrorRow> rows = await Task.Run(() => ScreenData.GetErrors(search, from, to, MaxRows, client, pageArgs, showCleared));
                 if (rows.Count == 0 && pager.Page > 0)
                 {
                     pager.Reset();      // the list got shorter than this page: back to the first page
@@ -88,6 +90,8 @@ namespace CMC_Logiwa
                 }
                 pager.SetTotal(rows.Total);
                 gridErrors.ItemsSource = rows;
+                chkAll.IsChecked = false;
+                UpdateClearButton();
                 lblEmpty.Text = rows.Count == 0 ? "No errors match.\nChange the tracking number or the dates." : "";
                 lblEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -107,6 +111,51 @@ namespace CMC_Logiwa
             }
         }
 
+        private List<ErrorRow> Rows => (gridErrors.ItemsSource as IEnumerable<ErrorRow>)?.ToList() ?? new List<ErrorRow>();
+
+        private void UpdateClearButton()
+        {
+            int n = Rows.Count(r => r.IsChecked && !r.Cleared);
+            btnClearSelected.IsEnabled = n > 0;
+            btnClearSelected.Content = n > 0 ? $"Clear selected errors ({n:N0})" : "Clear selected errors";
+        }
+
+        private void RowCheck_Click(object sender, RoutedEventArgs e) { UpdateClearButton(); }
+
+        private void chkAll_Click(object sender, RoutedEventArgs e)
+        {
+            bool on = chkAll.IsChecked == true;
+            foreach (var r in Rows) r.IsChecked = on && !r.Cleared;
+            UpdateClearButton();
+        }
+
+        private async void chkShowCleared_Click(object sender, RoutedEventArgs e) { pager.Reset(); await SearchAsync(); }
+
+        private async void btnClearSelected_Click(object sender, RoutedEventArgs e)
+        {
+            var ids = Rows.Where(r => r.IsChecked && !r.Cleared).Select(r => r.PackJobId).ToList();
+            if (ids.Count == 0) return;
+
+            var answer = MessageBox.Show(Window.GetWindow(this),
+                $"Clear {ids.Count:N0} error(s)?\n\nThey will no longer show in this list or in the Errors tile. Nothing is deleted: tick \"Show cleared errors\" to see them again.",
+                "Clear errors", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.OK) return;
+
+            btnClearSelected.IsEnabled = false;
+            try
+            {
+                string user = CMC_Logiwa.Models.SessionVariables.UserName;
+                int cleared = await Task.Run(() => ScreenData.ClearErrors(ids, user));
+                await SearchAsync();
+                lblCount.Text = $"Cleared {cleared:N0} error(s). " + lblCount.Text;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(Window.GetWindow(this), "Cannot clear the errors: " + ex.Message, "Clear errors", MessageBoxButton.OK, MessageBoxImage.Error);
+                UpdateClearButton();
+            }
+        }
+
         private async void btnExport_Click(object sender, RoutedEventArgs e)
         {
             DateTime? from = dpFrom.SelectedDate, to = dpTo.SelectedDate;
@@ -119,10 +168,11 @@ namespace CMC_Logiwa
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
 
             string search = txtSearch.Text, client = ClientNames.Selected(cboClient);
+            bool showCleared = chkShowCleared.IsChecked == true;
             btnExport.IsEnabled = false;
             try
             {
-                var rows = await Task.Run(() => ScreenData.GetErrors(search, from, to, 100000, client));
+                var rows = await Task.Run(() => ScreenData.GetErrors(search, from, to, 100000, client, null, showCleared));
                 await Task.Run(() =>
                 {
                     var sb = new System.Text.StringBuilder();

@@ -74,13 +74,14 @@ namespace CMC_Logiwa.Services
         public int WidthMm { get; set; }
         public int HeightMm { get; set; }
         public DateTime? CompletedAtLocal { get; set; }
+        public DateTime? LastAttemptAtLocal { get; set; }
         public string Status { get; set; }
         public int AttemptCount { get; set; }
         public string ReasonCode { get; set; }
         public string Reason { get; set; }
         public bool RetryMayHelp { get; set; }
 
-        public string CompletedText => CompletedAtLocal.HasValue ? CompletedAtLocal.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string CompletedText => CompletedAtLocal.HasValue ? CompletedAtLocal.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "";
         public string MeasuredText => $"{LengthMm} x {WidthMm} x {HeightMm} mm, {BoxWeightG} g";
         public string StatusText => Status == "Failed" ? "Gave up" : "Retrying";
         public string RetryText => RetryMayHelp ? "Yes" : "No";
@@ -121,14 +122,45 @@ namespace CMC_Logiwa.Services
         public int BoxesPacked { get; set; }
         public int BoxesInLogiwa { get; set; }
         public DateTime? LastPackedAtLocal { get; set; }
+        public DateTime? LastAttemptAtLocal { get; set; }
         public bool GaveUp { get; set; }
         public int Attempts { get; set; }
         public string ReasonCode { get; set; }
         public string Reason { get; set; }
 
-        public string PackedText => LastPackedAtLocal.HasValue ? LastPackedAtLocal.Value.ToString("yyyy-MM-dd HH:mm") : "";
+        public string PackedText => LastPackedAtLocal.HasValue ? LastPackedAtLocal.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "";
         public string BoxesText => $"{BoxesPacked} of {Boxes} packed, {BoxesInLogiwa} in Logiwa";
         public string StateText => GaveUp ? "Gave up" : "Waiting";
+    }
+
+    /// <summary>An order Logiwa told the web VM about whose details or label could not be fetched (the web VM gave up). A row of GET /api/cmc/orders/failed.</summary>
+    public sealed class FailedOrderItem : System.ComponentModel.INotifyPropertyChanged
+    {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        private bool _isChecked;
+        public bool IsChecked
+        {
+            get { return _isChecked; }
+            set
+            {
+                if (_isChecked == value) return;
+                _isChecked = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsChecked)));
+            }
+        }
+
+        public long OrderId { get; set; }
+        public string OrderCode { get; set; }
+        public string ClientCode { get; set; }
+        public string ClientName { get; set; }
+        public string ClientDisplay => string.IsNullOrWhiteSpace(ClientName) ? ClientNames.Display(ClientCode) : ClientName;
+        public string Stage { get; set; }
+        public int Attempts { get; set; }
+        public string Reason { get; set; }
+        public string LogiwaStatus { get; set; }
+        public DateTime? UpdatedAtLocal { get; set; }
+        public string UpdatedText => UpdatedAtLocal.HasValue ? UpdatedAtLocal.Value.ToString("dd'/'MM'/'yyyy HH:mm") : "";
     }
 
     public sealed class OutboxResult
@@ -576,6 +608,7 @@ namespace CMC_Logiwa.Services
                         WidthMm = o.Value<int?>("widthMm") ?? 0,
                         HeightMm = o.Value<int?>("heightMm") ?? 0,
                         CompletedAtLocal = completed == default(DateTimeOffset) ? (DateTime?)null : completed.LocalDateTime,
+                        LastAttemptAtLocal = ParseLocal(o.Value<string>("lastAttemptAt")),
                         Status = o.Value<string>("status"),
                         AttemptCount = o.Value<int?>("attemptCount") ?? 0,
                         ReasonCode = o.Value<string>("reasonCode"),
@@ -640,6 +673,75 @@ namespace CMC_Logiwa.Services
             }
         }
 
+        private static DateTime? ParseLocal(string s)
+        {
+            DateTimeOffset t;
+            return DateTimeOffset.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out t) ? t.LocalDateTime : (DateTime?)null;
+        }
+
+        /// <summary>GET /api/cmc/orders/failed: orders whose details or label the web VM could not fetch (it gave up).</summary>
+        public async Task<List<FailedOrderItem>> GetFailedOrdersAsync(CancellationToken ct)
+        {
+            string body = await SendAsync(() => _http.GetAsync("api/cmc/orders/failed?limit=2000", ct), "failed orders", ct);
+
+            try
+            {
+                var list = new List<FailedOrderItem>();
+                JObject root;
+                using (var reader = new JsonTextReader(new System.IO.StringReader(body)) { DateParseHandling = DateParseHandling.None })
+                    root = JObject.Load(reader);
+
+                foreach (JObject o in (JArray)root["orders"] ?? new JArray())
+                {
+                    DateTimeOffset at;
+                    bool hasAt = DateTimeOffset.TryParse(o.Value<string>("updatedAt"), System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out at);
+                    list.Add(new FailedOrderItem
+                    {
+                        OrderId = o.Value<long>("orderId"),
+                        OrderCode = o.Value<string>("orderCode"),
+                        ClientCode = o.Value<string>("clientCode"),
+                        ClientName = o.Value<string>("clientName"),
+                        Stage = o.Value<string>("stage"),
+                        Attempts = o.Value<int?>("attempts") ?? 0,
+                        Reason = o.Value<string>("lastError"),
+                        LogiwaStatus = o.Value<string>("logiwaStatus"),
+                        UpdatedAtLocal = hasAt ? at.LocalDateTime : (DateTime?)null
+                    });
+                }
+                return list;
+            }
+            catch (Exception ex) when (ex is JsonException || ex is InvalidCastException)
+            {
+                throw new CmcWebException("The web service answered, but not with a failed orders list. Is the web VM updated?", ex);
+            }
+        }
+
+        /// <summary>POST /api/cmc/orders/failed-retry: starts these failed orders again from the step that failed. Returns how many were restarted.</summary>
+        public async Task<int> RetryFailedOrdersAsync(IEnumerable<long> orderIds, CancellationToken ct)
+        {
+            string json = JsonConvert.SerializeObject(new { orderIds = orderIds.ToArray() });
+            string body;
+            try
+            {
+                using (var content = new StringContent(json, Encoding.UTF8, "application/json"))
+                using (var resp = await _http.PostAsync("api/cmc/orders/failed-retry", content, ct).ConfigureAwait(false))
+                {
+                    if (!resp.IsSuccessStatusCode) throw new CmcWebException(Describe(resp.StatusCode));
+                    body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }
+            }
+            catch (CmcWebException) { throw; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) { throw new CmcWebException("Cannot reach the web service: " + ex.Message, ex, unreachable: true); }
+
+            try { return JObject.Parse(body).Value<int?>("restarted") ?? 0; }
+            catch (Exception ex) when (ex is JsonException || ex is InvalidCastException)
+            {
+                throw new CmcWebException("The web service answered, but not with a retry result.", ex);
+            }
+        }
+
         /// <summary>GET /api/cmc/orders/unmarked: packed orders that are not marked SUCCESS in Logiwa yet, with the reason.</summary>
         public async Task<List<UnmarkedOrderItem>> GetUnmarkedOrdersAsync(CancellationToken ct)
         {
@@ -667,6 +769,7 @@ namespace CMC_Logiwa.Services
                         LastPackedAtLocal = hasLast ? last.LocalDateTime : (DateTime?)null,
                         GaveUp = o.Value<bool?>("gaveUp") ?? false,
                         Attempts = o.Value<int?>("attempts") ?? 0,
+                        LastAttemptAtLocal = ParseLocal(o.Value<string>("lastAttemptAt")),
                         ReasonCode = o.Value<string>("reasonCode"),
                         Reason = o.Value<string>("reason")
                     });

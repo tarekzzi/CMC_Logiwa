@@ -13,6 +13,10 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="CheckCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+            <Setter Property="Padding" Value="0,6" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
         <Style x:Key="WrapCell" TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
@@ -74,11 +78,20 @@
                 <Grid>
                     <DataGrid x:Name="gridErrors" SelectionChanged="gridErrors_SelectionChanged" VerticalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
+                            <DataGridTemplateColumn Width="46" CellStyle="{StaticResource CheckCell}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" MinWidth="20" Click="RowCheck_Click" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="When" SortMemberPath="EventAt" Binding="{Binding EventAtText}" Width="150" />
                             <DataGridTextColumn Header="Tracking number" SortMemberPath="TrackingNumber" Binding="{Binding TrackingNumber}" Width="170" />
                             <DataGridTextColumn Header="Order" SortMemberPath="OrderCode" Binding="{Binding OrderCode}" Width="90" />
                             <DataGridTextColumn Header="Client" SortMemberPath="ClientCode" Binding="{Binding ClientDisplay}" Width="150" />
-                            <DataGridTextColumn Header="Result" SortMemberPath="Status" Binding="{Binding Status}" Width="90" ElementStyle="{StaticResource StatusCell}" />
+                            <DataGridTextColumn Header="Error type" SortMemberPath="ErrorSource" Binding="{Binding ErrorSource}" Width="80" />
+                            <DataGridTextColumn Header="Result" SortMemberPath="Status" Binding="{Binding Status}" Width="100" ElementStyle="{StaticResource StatusCell}" />
+                            <DataGridTextColumn Header="Cleared" Binding="{Binding ClearedText}" Width="70" />
                             <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Code" SortMemberPath="EventCode" Binding="{Binding EventCode}" Width="60" />
                             <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Received (local)" SortMemberPath="ReceivedAt" Binding="{Binding ReceivedText}" Width="125" />
                             <DataGridTextColumn svc:ColumnVisibility.IsExtra="True" Header="Received (UTC)" SortMemberPath="ReceivedUtc" Binding="{Binding ReceivedUtcText}" Width="125" />
@@ -97,6 +110,11 @@
             <!-- Count + what happened to the selected job -->
             <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Padding="20,12,20,14">
                 <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button x:Name="btnClearSelected" Content="Clear selected errors" MinHeight="38" Padding="16,0" Click="btnClearSelected_Click" IsEnabled="False" ToolTip="Hide the ticked errors: they are seen and need nothing more. Nothing is deleted." />
+                        <CheckBox x:Name="chkAll" Content="Tick all on this page" Margin="16,0,0,0" VerticalAlignment="Center" Click="chkAll_Click" />
+                        <CheckBox x:Name="chkShowCleared" Content="Show cleared errors" Margin="16,0,0,0" VerticalAlignment="Center" Click="chkShowCleared_Click" />
+                    </StackPanel>
                     <local:PagerBar x:Name="pager" HorizontalAlignment="Left" Margin="0,0,0,8" />
                     <TextBlock x:Name="lblCount" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,0,0,6" />
                     <TextBlock x:Name="lblHistoryTitle" Text="Select a row to see every step the machine reported for it." Style="{StaticResource MutedText}" FontSize="12.5" />

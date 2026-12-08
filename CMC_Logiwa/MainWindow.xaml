@@ -300,5 +300,7 @@
             <local:HistoryView x:Name="history" />
           </TabItem>
         </TabControl>
+        <TextBlock Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,28,36,0" IsHitTestVisible="False"
+                   Style="{StaticResource MutedText}" FontSize="12.5" Text="Lists are not live: a tab refreshes when you open it. Press Refresh (or Search) to update it." />
     </Grid>
 </Window>

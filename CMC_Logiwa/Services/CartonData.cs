@@ -67,7 +67,7 @@ namespace CMC_Logiwa.Services
         public string Operator { get; set; }
         public bool Archived { get; set; }
 
-        public string FinishedText => FinishedAt.ToString("yyyy-MM-dd HH:mm:ss");
+        public string FinishedText => FinishedAt.ToString("dd'/'MM'/'yyyy HH:mm:ss");
         public string SizeText => LengthMm > 0 && WidthMm > 0 && HeightMm > 0 ? $"{LengthMm} x {WidthMm} x {HeightMm}" : "";
         public string AreaText => AreaMm2.HasValue ? (AreaMm2.Value / 100.0).ToString("N0", CultureInfo.CurrentCulture) + " cm²" : "";
         public string CartonText => CartonG.HasValue ? CartonG.Value.ToString("N0", CultureInfo.CurrentCulture) + " g" : "";
