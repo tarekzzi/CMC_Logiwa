@@ -27,7 +27,7 @@
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
     <ProductName>CMC Logiwa</ProductName>
-    <ApplicationRevision>49</ApplicationRevision>
+    <ApplicationRevision>50</ApplicationRevision>
     <ApplicationVersion>1.0.0.%2a</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -128,6 +128,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Services\BackendHealthService.cs" />
+    <Compile Include="Services\FriendlyMessages.cs" />
     <Compile Include="Services\ColumnVisibility.cs" />
     <Compile Include="Services\CmcWebClient.cs" />
     <Compile Include="Services\OperatorLog.cs" />
