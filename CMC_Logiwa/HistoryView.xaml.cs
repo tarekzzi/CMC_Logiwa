@@ -203,7 +203,7 @@ namespace CMC_Logiwa
             catch (Exception ex)
             {
                 lblHistoryTitle.Text = "Cannot read the history: " + ex.Message;
-                lstHistory.Visibility = Visibility.Collapsed;
+                historyPanel.Visibility = Visibility.Collapsed;
             }
         }
 
@@ -212,8 +212,8 @@ namespace CMC_Logiwa
             if (row == null)
             {
                 lblHistoryTitle.Text = "Select a row to see every step the machine reported for it.";
-                lstHistory.ItemsSource = null;
-                lstHistory.Visibility = Visibility.Collapsed;
+                historyPanel.Clear();
+                historyPanel.Visibility = Visibility.Collapsed;
                 return;
             }
 
@@ -222,8 +222,8 @@ namespace CMC_Logiwa
             lblHistoryTitle.Text = (any
                 ? $"History of {row.TrackingNumber} (job {row.PackJobId}){(row.Archived ? ", archived" : "")}."
                 : $"No steps were recorded for {row.TrackingNumber} (job {row.PackJobId}).") + checkedText;
-            lstHistory.ItemsSource = events;
-            lstHistory.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+            historyPanel.Visibility = Visibility.Visible;
+            var ignored = historyPanel.ShowAsync(row.OrderCode, events, null, row.TrackingNumber);
         }
 
         /// <summary>Asks Logiwa (through the web VM) for the selected box right now. The answer is stored on the box like the daily check does.</summary>

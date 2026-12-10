@@ -135,11 +135,30 @@ namespace CMC_Logiwa
         private readonly BackendHealthService _health = new BackendHealthService();
         private bool _healthPopupOpen;
         private bool _syncHadError;
+        private bool _recoveredBannerShown;   // the green "working again" bar is on screen and goes when the Logiwa check ends
 
         private void StartHealthCheck()
         {
             _health.OnState += s => Dispatcher.BeginInvoke(new Action(() => ShowHealth(s)));
             _health.Start();
+        }
+
+        /// <summary>Reloads the tab that is open (the lists are not live; they also reload when a tab is opened).</summary>
+        private async void btnTabRefresh_Click(object sender, RoutedEventArgs e)
+        {
+            btnTabRefresh.IsEnabled = false;
+            try
+            {
+                object tab = (tabs.SelectedItem as TabItem)?.Content;
+                if (tab == overview) await overview.RefreshAsync();
+                else if (tab == errors) await errors.SearchAsync();
+                else if (tab == wrongScans) await wrongScans.SearchAsync();
+                else if (tab == endOfDay) await endOfDay.RefreshAsync();
+                else if (tab == cartons) await cartons.SearchAsync();
+                else if (tab == history) await history.SearchAsync();
+            }
+            catch (Exception ex) { AppendLog("WARN: Refresh failed: " + ex.Message); }
+            finally { btnTabRefresh.IsEnabled = true; }
         }
 
         private void btnHealthCheckNow_Click(object sender, RoutedEventArgs e)
@@ -174,6 +193,7 @@ namespace CMC_Logiwa
                 healthBannerText.Text = "BACKEND PROBLEM  ·  " + string.Join("   ·   ", s.Problems.Select(DescribeProblem))
                                         + $"   (checked {s.CheckedAt:HH:mm})";
                 healthBanner.Visibility = Visibility.Visible;
+                _recoveredBannerShown = false;
 
                 foreach (var p in s.NewProblems)
                     AppendLog("ERROR: Backend problem: " + DescribeProblem(p));
@@ -204,7 +224,18 @@ namespace CMC_Logiwa
                 healthBanner.Visibility = Visibility.Visible;
                 AppendLog("INFO: " + healthBannerText.Text);
                 OrderSyncService.RequestPoll();
-                _ = Task.Run(() => RunShippedCheckAsync(DateTime.Now));   // catches on hold / cancelled / shipped webhooks lost during the outage
+                _recoveredBannerShown = true;
+                _ = Task.Run(async () =>
+                {
+                    await RunShippedCheckAsync(DateTime.Now);   // catches on hold / cancelled / shipped webhooks lost during the outage
+                    // The check is over: the green bar has said what it had to say (a new problem keeps its own red bar).
+                    await Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (!_recoveredBannerShown) return;
+                        _recoveredBannerShown = false;
+                        healthBanner.Visibility = Visibility.Collapsed;
+                    }));
+                });
                 return;
             }
 
@@ -772,6 +803,7 @@ namespace CMC_Logiwa
                     { "@User", SessionVariables.UserName }
                 });
                 AppendLog($"INFO: Duplicate {item.OrderNumber} rejected.");
+                OperatorLog.Record("Reject", trackingNumber: item.OrderNumber, detail: "Duplicate scan rejected.");
             }
             catch (Exception ex)
             {
@@ -908,6 +940,7 @@ namespace CMC_Logiwa
                 {
                     case "OK":
                         AppendLog($"INFO: {orderNumber} reset (new record {dt.Rows[0]["NewPackJobID"]}).");
+                        OperatorLog.Record("Reset", trackingNumber: orderNumber, detail: $"Box reset (new record {dt.Rows[0]["NewPackJobID"]}).");
                         return true;
                     case "NOT_FOUND":
                         MessageBox.Show(this, $"{orderNumber} was not found.", "Reset order",

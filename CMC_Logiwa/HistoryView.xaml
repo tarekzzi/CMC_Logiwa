@@ -165,24 +165,7 @@
                         <Button x:Name="btnCheck" Grid.Column="1" Content="Check in Logiwa now" MinHeight="34" Margin="12,0,0,0" IsEnabled="False" Click="btnCheck_Click"
                                 ToolTip="Asks Logiwa for the status of the selected box right now and stores it." />
                     </Grid>
-                    <ListBox x:Name="lstHistory" MaxHeight="130" Margin="0,8,0,0" BorderThickness="0" Background="Transparent"
-                             FontFamily="{StaticResource MonoFont}" FontSize="13" Visibility="Collapsed"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="160" />
-                                        <ColumnDefinition Width="80" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding DateTimeText}" Foreground="{StaticResource MutedBrush}" />
-                                    <TextBlock Grid.Column="1" Text="{Binding EventType}" FontWeight="SemiBold" />
-                                    <TextBlock Grid.Column="2" Text="{Binding Detail}" TextWrapping="Wrap" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <local:OrderHistoryPanel x:Name="historyPanel" Margin="0,8,0,0" Visibility="Collapsed" />
                 </StackPanel>
             </Border>
         </Grid>

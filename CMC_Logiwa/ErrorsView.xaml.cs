@@ -226,7 +226,7 @@ namespace CMC_Logiwa
             catch (Exception ex)
             {
                 lblHistoryTitle.Text = "Cannot read the history: " + ex.Message;
-                lstHistory.Visibility = Visibility.Collapsed;
+                historyPanel.Visibility = Visibility.Collapsed;
             }
         }
 
@@ -235,8 +235,8 @@ namespace CMC_Logiwa
             if (row == null)
             {
                 lblHistoryTitle.Text = "Select a row to see every step the machine reported for it.";
-                lstHistory.ItemsSource = null;
-                lstHistory.Visibility = Visibility.Collapsed;
+                historyPanel.Clear();
+                historyPanel.Visibility = Visibility.Collapsed;
                 return;
             }
 
@@ -244,8 +244,11 @@ namespace CMC_Logiwa
             lblHistoryTitle.Text = any
                 ? $"History of {row.TrackingNumber} (job {row.PackJobId}){(row.Archived ? ", archived" : "")}"
                 : $"No steps were recorded for {row.TrackingNumber} (job {row.PackJobId}).";
-            lstHistory.ItemsSource = events;
-            lstHistory.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+            historyPanel.Visibility = Visibility.Visible;
+            string reason = string.IsNullOrWhiteSpace(row.Reason) ? "no reason given" : row.Reason;
+            var ignored = historyPanel.ShowAsync(row.OrderCode, events,
+                (string.IsNullOrWhiteSpace(row.ErrorSource) ? "CMC" : row.ErrorSource) + " error (" + row.Status + "): " + reason +
+                (row.Cleared ? " [cleared]" : "") + ".", row.TrackingNumber);
         }
     }
 }
