@@ -75,15 +75,26 @@
         <!-- ===== Backend health: red while this PC cannot reach the web VM, or the web VM cannot reach its database or Logiwa, green for a while after it is solved ===== -->
         <Border x:Name="healthBanner" Visibility="Collapsed" Padding="24,8">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="healthBannerText" Grid.Column="0" FontWeight="SemiBold" FontSize="14"
                            TextWrapping="Wrap" VerticalAlignment="Center" />
-                <Button x:Name="btnHealthCheckNow" Grid.Column="1" Content="Check now" Margin="16,0,0,0"
-                        Style="{StaticResource SecondaryButton}"
-                        VerticalAlignment="Center" Click="btnHealthCheckNow_Click" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btnHealthDetails" Content="Details" Margin="16,0,0,0" MinWidth="76"
+                            Style="{StaticResource SecondaryButton}" Visibility="Collapsed"
+                            ToolTip="Shows or hides what happened, for the system administrator."
+                            Click="btnHealthDetails_Click" />
+                    <Button x:Name="btnHealthCheckNow" Content="Check now" Margin="8,0,0,0"
+                            Style="{StaticResource SecondaryButton}" Click="btnHealthCheckNow_Click" />
+                </StackPanel>
+                <TextBlock x:Name="healthDetailsText" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" FontSize="12.5"
+                           TextWrapping="Wrap" Visibility="Collapsed" FontFamily="{StaticResource MonoFont}" />
             </Grid>
         </Border>
 
@@ -304,7 +315,11 @@
             <local:HistoryView x:Name="history" />
           </TabItem>
         </TabControl>
-        <TextBlock Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,28,36,0" IsHitTestVisible="False"
-                   Style="{StaticResource MutedText}" FontSize="12.5" Text="Lists are not live: a tab refreshes when you open it. Press Refresh (or Search) to update it." />
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,22,36,0">
+            <TextBlock VerticalAlignment="Center" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,0,10,0"
+                       Text="Lists are not live: a tab refreshes when you open it. Press Refresh to update it." />
+            <Button x:Name="btnTabRefresh" Content="Refresh" MinWidth="80" Style="{StaticResource SecondaryButton}"
+                    ToolTip="Reloads the list or numbers of the tab you are looking at." Click="btnTabRefresh_Click" />
+        </StackPanel>
     </Grid>
 </Window>

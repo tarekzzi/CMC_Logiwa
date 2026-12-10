@@ -100,7 +100,11 @@ namespace CMC_Logiwa
                 try
                 {
                     int id = row.WrongScanId;
-                    await Task.Run(() => ScreenData.ReleaseWrongScan(id, user));
+                    await Task.Run(() =>
+                    {
+                        ScreenData.ReleaseWrongScan(id, user);
+                        OperatorLog.Record("ReleaseShipment", trackingNumber: row.ScannedValue, detail: "Moved from manual packing to CMC packing.", user: user);
+                    });
                 }
                 catch (Exception ex) { failed.Add(row.ScannedValue + ": " + ex.Message); }
             }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CMC_Logiwa.Models;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -133,6 +134,39 @@ namespace CMC_Logiwa.Services
         public string StateText => GaveUp ? "Gave up" : "Waiting";
     }
 
+    /// <summary>One line of an order's history kept by the web VM: who changed it, what and why. A row of GET /api/cmc/orders/history.</summary>
+    public sealed class OrderHistoryEntry
+    {
+        public DateTime AtLocal { get; set; }
+        public string OrderCode { get; set; }
+        public string TrackingNumber { get; set; }
+        /// <summary>Logiwa, WebWorker, PackingPC, Operator or System.</summary>
+        public string Source { get; set; }
+        public string Actor { get; set; }
+        /// <summary>Short code such as OrderReceived, LabelFetched, ResultSent, SuccessMarked, StatusChanged.</summary>
+        public string EventType { get; set; }
+        public string Detail { get; set; }
+        public string FromValue { get; set; }
+        public string ToValue { get; set; }
+
+        /// <summary>"Logiwa", "Web server (LabelFetch)", "Packing PC 002", "Operator tarek".</summary>
+        public string Who
+        {
+            get
+            {
+                string actor = string.IsNullOrWhiteSpace(Actor) ? "" : " " + Actor;
+                switch (Source)
+                {
+                    case "Logiwa": return "Logiwa";
+                    case "WebWorker": return string.IsNullOrWhiteSpace(Actor) ? "Web server" : "Web server (" + Actor + ")";
+                    case "PackingPC": return "Packing PC" + actor;
+                    case "Operator": return "Operator" + actor;
+                    default: return "System";
+                }
+            }
+        }
+    }
+
     /// <summary>An order Logiwa told the web VM about whose details or label could not be fetched (the web VM gave up). A row of GET /api/cmc/orders/failed.</summary>
     public sealed class FailedOrderItem : System.ComponentModel.INotifyPropertyChanged
     {
@@ -233,6 +267,19 @@ namespace CMC_Logiwa.Services
             };
             _http.DefaultRequestHeaders.Add("X-Api-Key", settings.ApiKey.Trim());
             _http.DefaultRequestHeaders.Add("Accept", "application/json");
+
+            // Who is calling, for the web VM's order history: this PC's machine and the signed-in user.
+            AddIdentity("X-Cmc-Machine", MachineSettingsStore.CurrentMachineId);
+            AddIdentity("X-Cmc-User", SessionVariables.UserName);
+        }
+
+        private void AddIdentity(string name, string value)
+        {
+            // HTTP headers carry plain ASCII: anything else (or control characters) is dropped rather than failing the call.
+            string clean = new string((value ?? "").Where(c => c >= 32 && c < 127).ToArray()).Trim();
+            if (clean.Length == 0) return;
+            if (clean.Length > 100) clean = clean.Substring(0, 100);
+            _http.DefaultRequestHeaders.TryAddWithoutValidation(name, clean);
         }
 
         /// <summary>The warehouses Logiwa knows, for the drop-down in Settings > Machine.</summary>
@@ -409,6 +456,53 @@ namespace CMC_Logiwa.Services
             catch (CmcWebException) { throw; }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex) { throw new CmcWebException("Cannot reach the web service: " + ex.Message, ex, unreachable: true); }
+        }
+
+        /// <summary>
+        /// POST api/cmc/history: operator actions of this PC for the web server's central history. Returns one flag per action:
+        /// true = the web server has dealt with it (do not send it again), false = try again later.
+        /// </summary>
+        public async Task<List<bool>> PostOperatorActionsAsync(List<OperatorActionItem> actions, CancellationToken ct)
+        {
+            string json = JsonConvert.SerializeObject(new
+            {
+                actions = actions.Select(a => new
+                {
+                    at = new DateTimeOffset(DateTime.SpecifyKind(a.AtUtc, DateTimeKind.Utc)),
+                    user = a.User,
+                    machine = a.Machine,
+                    type = a.Type,
+                    orderCode = a.OrderCode,
+                    trackingNumber = a.TrackingNumber,
+                    packJobId = a.PackJobId,
+                    detail = a.Detail
+                }).ToList()
+            });
+
+            string body;
+            try
+            {
+                using (var content = new StringContent(json, Encoding.UTF8, "application/json"))
+                using (var resp = await _http.PostAsync("api/cmc/history", content, ct).ConfigureAwait(false))
+                {
+                    if (!resp.IsSuccessStatusCode) throw new CmcWebException(Describe(resp.StatusCode));
+                    body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }
+            }
+            catch (CmcWebException) { throw; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) { throw new CmcWebException("Cannot reach the web service: " + ex.Message, ex, unreachable: true); }
+
+            try
+            {
+                var handled = JObject.Parse(body)["handled"] as JArray;
+                if (handled == null || handled.Count != actions.Count) throw new CmcWebException("The web service answered, but not for every action.");
+                return handled.Select(h => h.Value<bool>()).ToList();
+            }
+            catch (Exception ex) when (ex is JsonException || ex is InvalidCastException)
+            {
+                throw new CmcWebException("The web service answered, but not with a result per action.", ex);
+            }
         }
 
         /// <summary>Checks the address and the key without downloading any label: asks for orders after a sequence number that cannot exist.</summary>
@@ -732,6 +826,45 @@ namespace CMC_Logiwa.Services
         {
             DateTimeOffset t;
             return DateTimeOffset.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out t) ? t.LocalDateTime : (DateTime?)null;
+        }
+
+        /// <summary>GET /api/cmc/orders/history: the web VM's trail of one order (all its boxes), newest first. Empty for orders older than the history.</summary>
+        public async Task<List<OrderHistoryEntry>> GetOrderHistoryAsync(string orderCode, int take, CancellationToken ct)
+        {
+            string url = "api/cmc/orders/history?take=" + take + "&orderCode=" + Uri.EscapeDataString(orderCode ?? "");
+            string body = await SendAsync(() => _http.GetAsync(url, ct), "order history", ct);
+
+            try
+            {
+                var list = new List<OrderHistoryEntry>();
+                JObject root;
+                using (var reader = new JsonTextReader(new System.IO.StringReader(body)) { DateParseHandling = DateParseHandling.None })
+                    root = JObject.Load(reader);
+
+                foreach (JObject o in (JArray)root["events"] ?? new JArray())
+                {
+                    DateTimeOffset at;
+                    if (!DateTimeOffset.TryParse(o.Value<string>("at"), System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out at)) continue;
+                    list.Add(new OrderHistoryEntry
+                    {
+                        AtLocal = at.LocalDateTime,
+                        OrderCode = o.Value<string>("orderCode"),
+                        TrackingNumber = o.Value<string>("trackingNumber"),
+                        Source = o.Value<string>("source"),
+                        Actor = o.Value<string>("actor"),
+                        EventType = o.Value<string>("eventType"),
+                        Detail = o.Value<string>("detail"),
+                        FromValue = o.Value<string>("fromValue"),
+                        ToValue = o.Value<string>("toValue")
+                    });
+                }
+                return list;
+            }
+            catch (Exception ex) when (ex is JsonException || ex is InvalidCastException)
+            {
+                throw new CmcWebException("The web service answered, but not with an order history.", ex);
+            }
         }
 
         /// <summary>GET /api/cmc/orders/failed: orders whose details or label the web VM could not fetch (it gave up).</summary>

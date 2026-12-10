@@ -118,24 +118,7 @@
                     <local:PagerBar x:Name="pager" HorizontalAlignment="Left" Margin="0,0,0,8" />
                     <TextBlock x:Name="lblCount" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,0,0,6" />
                     <TextBlock x:Name="lblHistoryTitle" Text="Select a row to see every step the machine reported for it." Style="{StaticResource MutedText}" FontSize="12.5" />
-                    <ListBox x:Name="lstHistory" MaxHeight="150" Margin="0,8,0,0" BorderThickness="0" Background="Transparent"
-                             FontFamily="{StaticResource MonoFont}" FontSize="13" Visibility="Collapsed"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="100" />
-                                        <ColumnDefinition Width="80" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding EventAtText}" Foreground="{StaticResource MutedBrush}" />
-                                    <TextBlock Grid.Column="1" Text="{Binding EventType}" FontWeight="SemiBold" />
-                                    <TextBlock Grid.Column="2" Text="{Binding Detail}" TextWrapping="Wrap" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <local:OrderHistoryPanel x:Name="historyPanel" Margin="0,8,0,0" Visibility="Collapsed" />
                 </StackPanel>
             </Border>
         </Grid>

@@ -27,7 +27,7 @@
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
     <ProductName>CMC Logiwa</ProductName>
-    <ApplicationRevision>46</ApplicationRevision>
+    <ApplicationRevision>50</ApplicationRevision>
     <ApplicationVersion>1.0.0.%2a</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -128,8 +128,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Services\BackendHealthService.cs" />
+    <Compile Include="Services\FriendlyMessages.cs" />
     <Compile Include="Services\ColumnVisibility.cs" />
     <Compile Include="Services\CmcWebClient.cs" />
+    <Compile Include="Services\OperatorLog.cs" />
     <Compile Include="Services\OrderSyncService.cs" />
     <Compile Include="Services\LocalAuthService.cs" />
     <Compile Include="Services\ScreenData.cs" />
@@ -139,6 +141,9 @@
     <Compile Include="Services\ShippedCheckService.cs" />
     <Compile Include="OverviewView.xaml.cs">
       <DependentUpon>OverviewView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="OrderHistoryPanel.xaml.cs">
+      <DependentUpon>OrderHistoryPanel.xaml</DependentUpon>
     </Compile>
     <Compile Include="ErrorsView.xaml.cs">
       <DependentUpon>ErrorsView.xaml</DependentUpon>
@@ -242,6 +247,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="OverviewView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="OrderHistoryPanel.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

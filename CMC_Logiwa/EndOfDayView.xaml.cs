@@ -400,7 +400,12 @@ namespace CMC_Logiwa
 
                 if (localIds.Count > 0)
                 {
-                    await Task.Run(() => ScreenData.RetryLocalNow(localIds));   // due at the next sync, within 20 s
+                    await Task.Run(() =>
+                    {
+                        ScreenData.RetryLocalNow(localIds);   // due at the next sync, within 20 s
+                        // The web server logs the retries it receives itself; these boxes are not on it yet, so this PC reports them.
+                        foreach (int id in localIds) OperatorLog.Record("PushAgain", packJobId: id, detail: "Box not yet on the web server: sent again.");
+                    });
                     OrderSyncService.RequestPoll();
                 }
 

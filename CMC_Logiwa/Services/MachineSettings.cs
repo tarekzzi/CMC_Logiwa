@@ -56,6 +56,9 @@ namespace CMC_Logiwa.Services
 
     public static class MachineSettingsStore
     {
+        /// <summary>The machine ID last loaded or saved on this PC. Sent to the web VM with every call (X-Cmc-Machine) so its history says which PC did it. Null until known.</summary>
+        public static string CurrentMachineId { get; private set; }
+
         /// <summary>Reads the saved settings; null when the database has none or cannot be read (the caller then uses the defaults).</summary>
         public static MachineSettings TryLoad(out string error)
         {
@@ -65,6 +68,7 @@ namespace CMC_Logiwa.Services
                 DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_MachineSettings_Get", null);
                 if (dt.Rows.Count == 0) return null;
                 DataRow r = dt.Rows[0];
+                CurrentMachineId = r["MachineId"].ToString();
                 return new MachineSettings
                 {
                     MachineId = r["MachineId"].ToString(),
@@ -113,7 +117,7 @@ namespace CMC_Logiwa.Services
                 string result = dt.Rows.Count == 0 ? "" : dt.Rows[0]["Result"].ToString();
                 switch (result)
                 {
-                    case "OK": return null;
+                    case "OK": CurrentMachineId = s.MachineId.Trim(); return null;
                     case "BAD_MACHINE_ID": return "The machine ID is not valid.";
                     case "BAD_IP": return "The IP address is not valid.";
                     case "BAD_PORT": return "The port is not valid.";

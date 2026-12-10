@@ -506,6 +506,7 @@ namespace CMC_Logiwa.Services
         {
             DataTable dt = new SQLManager().ExecuteStoredProcedure("dbo.sp_Errors_Clear", new Dictionary<string, object>
                 { { "@Ids", string.Join(",", packJobIds) }, { "@User", user } });
+            foreach (int id in packJobIds) OperatorLog.Record("ClearErrors", packJobId: id, detail: "Cleared in the Errors tab.", user: user);
             return dt.Rows.Count == 0 ? 0 : Int(dt.Rows[0], "Cleared");
         }
 
@@ -918,11 +919,35 @@ namespace CMC_Logiwa.Services
             return Newtonsoft.Json.JsonConvert.SerializeObject(arr);
         }
 
-        public static void AddIgnored(IEnumerable<KeyValuePair<string, int>> items, string user) =>
-            new SQLManager().ExecuteStoredProcedure("dbo.sp_Ignored_Add", new Dictionary<string, object> { { "@Items", IgnoreJson(items) }, { "@User", user } });
+        public static void AddIgnored(IEnumerable<KeyValuePair<string, int>> items, string user)
+        {
+            var list = items.ToList();
+            new SQLManager().ExecuteStoredProcedure("dbo.sp_Ignored_Add", new Dictionary<string, object> { { "@Items", IgnoreJson(list) }, { "@User", user } });
+            RecordIgnoreChange("Ignore", list, user);
+        }
 
-        public static void RemoveIgnored(IEnumerable<KeyValuePair<string, int>> items) =>
-            new SQLManager().ExecuteStoredProcedure("dbo.sp_Ignored_Remove", new Dictionary<string, object> { { "@Items", IgnoreJson(items) } });
+        public static void RemoveIgnored(IEnumerable<KeyValuePair<string, int>> items)
+        {
+            var list = items.ToList();
+            new SQLManager().ExecuteStoredProcedure("dbo.sp_Ignored_Remove", new Dictionary<string, object> { { "@Items", IgnoreJson(list) } });
+            RecordIgnoreChange("PutBack", list, null);
+        }
+
+        /// <summary>The End of day key is a tracking number, or ORDER:code / FINISH:code for an order line: the history gets the right one.</summary>
+        private static void RecordIgnoreChange(string type, List<KeyValuePair<string, int>> items, string user)
+        {
+            foreach (var kv in items)
+            {
+                string key = kv.Key ?? "";
+                if (key.StartsWith("ORDER:", StringComparison.Ordinal) || key.StartsWith("FINISH:", StringComparison.Ordinal))
+                {
+                    bool finish = key.StartsWith("FINISH:", StringComparison.Ordinal);
+                    OperatorLog.Record(type, orderCode: key.Substring(key.IndexOf(':') + 1), detail: finish ? "Order waiting to be marked finished in Logiwa." : "Order the web server could not fetch.", user: user);
+                }
+                else
+                    OperatorLog.Record(type, trackingNumber: key, packJobId: kv.Value > 0 ? kv.Value : (int?)null, user: user);
+            }
+        }
 
         /// <summary>The client names for the drop-downs of Errors, History and End of day: every client with a box on this PC.</summary>
         public static List<string> GetClientChoices()

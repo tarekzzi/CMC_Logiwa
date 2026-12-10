@@ -56,6 +56,7 @@ $Scripts = @(
     '021_paging_dev.sql',
     '022_carton_report_dev.sql',
     '023_logiwa_errors_dev.sql',
+    '024_operator_actions_dev.sql',
     '025_ai_login_dev.sql',
     '026_ai_views_dev.sql'
 )

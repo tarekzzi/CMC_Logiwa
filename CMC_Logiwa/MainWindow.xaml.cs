@@ -135,11 +135,39 @@ namespace CMC_Logiwa
         private readonly BackendHealthService _health = new BackendHealthService();
         private bool _healthPopupOpen;
         private bool _syncHadError;
+        private bool _recoveredBannerShown;   // the green "working again" bar is on screen and goes when the Logiwa check ends
 
         private void StartHealthCheck()
         {
             _health.OnState += s => Dispatcher.BeginInvoke(new Action(() => ShowHealth(s)));
             _health.Start();
+        }
+
+        /// <summary>Reloads the tab that is open (the lists are not live; they also reload when a tab is opened).</summary>
+        private async void btnTabRefresh_Click(object sender, RoutedEventArgs e)
+        {
+            btnTabRefresh.IsEnabled = false;
+            try
+            {
+                object tab = (tabs.SelectedItem as TabItem)?.Content;
+                if (tab == overview) await overview.RefreshAsync();
+                else if (tab == errors) await errors.SearchAsync();
+                else if (tab == wrongScans) await wrongScans.SearchAsync();
+                else if (tab == endOfDay) await endOfDay.RefreshAsync();
+                else if (tab == cartons) await cartons.SearchAsync();
+                else if (tab == history) await history.SearchAsync();
+            }
+            catch (Exception ex) { AppendLog("WARN: Refresh failed: " + ex.Message); }
+            finally { btnTabRefresh.IsEnabled = true; }
+        }
+
+        private bool _healthDetailsOpen;
+
+        private void btnHealthDetails_Click(object sender, RoutedEventArgs e)
+        {
+            _healthDetailsOpen = !_healthDetailsOpen;
+            healthDetailsText.Visibility = _healthDetailsOpen ? Visibility.Visible : Visibility.Collapsed;
+            btnHealthDetails.Content = _healthDetailsOpen ? "Hide details" : "Details";
         }
 
         private void btnHealthCheckNow_Click(object sender, RoutedEventArgs e)
@@ -167,13 +195,24 @@ namespace CMC_Logiwa
                 return;
             }
 
+            // The technical text only belongs to the red bar (re-shown below).
+            btnHealthDetails.Visibility = Visibility.Collapsed;
+            healthDetailsText.Visibility = Visibility.Collapsed;
+
             if (s.Problems.Count > 0)
             {
                 healthBanner.Background = Res("DangerBrush");
                 healthBannerText.Foreground = Brushes.White;
-                healthBannerText.Text = "BACKEND PROBLEM  ·  " + string.Join("   ·   ", s.Problems.Select(DescribeProblem))
+                healthBannerText.Text = string.Join("   ·   ", s.Problems.Select(FriendlyMessages.ForProblem).Distinct())
                                         + $"   (checked {s.CheckedAt:HH:mm})";
+                // What happened, for the system administrator: behind the Details button.
+                healthDetailsText.Foreground = Brushes.White;
+                healthDetailsText.Text = string.Join("\n", s.Problems.Select(DescribeProblem)) + $"\nChecked at {s.CheckedAt:HH:mm:ss}.";
+                btnHealthDetails.Content = _healthDetailsOpen ? "Hide details" : "Details";
+                btnHealthDetails.Visibility = Visibility.Visible;
+                healthDetailsText.Visibility = _healthDetailsOpen ? Visibility.Visible : Visibility.Collapsed;
                 healthBanner.Visibility = Visibility.Visible;
+                _recoveredBannerShown = false;
 
                 foreach (var p in s.NewProblems)
                     AppendLog("ERROR: Backend problem: " + DescribeProblem(p));
@@ -184,10 +223,10 @@ namespace CMC_Logiwa
                     try
                     {
                         MessageBox.Show(this,
-                            string.Join("\n\n", s.NewProblems.Select(DescribeProblem)) +
-                            "\n\nThe machine can keep packing orders that are already on this PC. Tell the person who looks after the web VM / Logiwa link." +
-                            "\n\nThe red bar stays until the problem is solved; this PC checks again every 5 minutes.",
-                            "Backend problem", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            string.Join("\n\n", s.NewProblems.Select(FriendlyMessages.ForProblem).Distinct()) +
+                            "\n\nBoxes already on this PC can still be packed. The red bar stays until the problem is solved." +
+                            "\nThe Details button on the red bar shows what happened, for the system administrator.",
+                            "Problem", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                     finally { _healthPopupOpen = false; }
                 }
@@ -204,7 +243,18 @@ namespace CMC_Logiwa
                 healthBanner.Visibility = Visibility.Visible;
                 AppendLog("INFO: " + healthBannerText.Text);
                 OrderSyncService.RequestPoll();
-                _ = Task.Run(() => RunShippedCheckAsync(DateTime.Now));   // catches on hold / cancelled / shipped webhooks lost during the outage
+                _recoveredBannerShown = true;
+                _ = Task.Run(async () =>
+                {
+                    await RunShippedCheckAsync(DateTime.Now);   // catches on hold / cancelled / shipped webhooks lost during the outage
+                    // The check is over: the green bar has said what it had to say (a new problem keeps its own red bar).
+                    await Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (!_recoveredBannerShown) return;
+                        _recoveredBannerShown = false;
+                        healthBanner.Visibility = Visibility.Collapsed;
+                    }));
+                });
                 return;
             }
 
@@ -240,6 +290,7 @@ namespace CMC_Logiwa
         private void ShowSyncStatus(SyncStatus s)
         {
             string text;
+            string techDetail = null;
             Brush brush = Res("MutedBrush");
 
             if (!s.Configured)
@@ -251,8 +302,9 @@ namespace CMC_Logiwa
             }
             else if (s.Error != null)
             {
-                text = "Web sync problem: " + s.Error;
+                text = FriendlyMessages.ForSyncError(s.Error);   // the technical text stays in the tooltip below and in the message log
                 brush = Res("DangerBrush");
+                techDetail = s.Error;
             }
             else
             {
@@ -262,7 +314,7 @@ namespace CMC_Logiwa
 
             lblSync.Text = text;
             lblSync.Foreground = brush;
-            lblSync.ToolTip = text;
+            lblSync.ToolTip = techDetail == null ? text : text + "\n\nWhat happened (for the system administrator):\n" + techDetail;
 
             // The sync runs every 20 s: when it starts or stops failing, check the backend now instead of at the next 5 minute tick.
             bool hasError = s.Configured && s.Error != null;
@@ -772,6 +824,7 @@ namespace CMC_Logiwa
                     { "@User", SessionVariables.UserName }
                 });
                 AppendLog($"INFO: Duplicate {item.OrderNumber} rejected.");
+                OperatorLog.Record("Reject", trackingNumber: item.OrderNumber, detail: "Duplicate scan rejected.");
             }
             catch (Exception ex)
             {
@@ -908,6 +961,7 @@ namespace CMC_Logiwa
                 {
                     case "OK":
                         AppendLog($"INFO: {orderNumber} reset (new record {dt.Rows[0]["NewPackJobID"]}).");
+                        OperatorLog.Record("Reset", trackingNumber: orderNumber, detail: $"Box reset (new record {dt.Rows[0]["NewPackJobID"]}).");
                         return true;
                     case "NOT_FOUND":
                         MessageBox.Show(this, $"{orderNumber} was not found.", "Reset order",

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -127,6 +128,7 @@ namespace CMC_Logiwa.Services
                 }
                 steps.Add(() => SendResults(sql, web, ct));
                 steps.Add(() => MarkLogiwaErrors(sql, web, ct));
+                steps.Add(() => SendOperatorActions(web, ct));
 
                 foreach (var step in steps)
                 {
@@ -396,6 +398,30 @@ namespace CMC_Logiwa.Services
         /// does not help. They are marked on the local box as a Logiwa error, so they show in the Errors tab (error type Logiwa).
         /// Checked every 2 minutes, not every cycle.
         /// </summary>
+        /// <summary>
+        /// Sends what operators did on this PC (Ignore, Clear, Release, Reset ...) to the web server's central history, oldest first.
+        /// A problem here never fails the sync: the lines stay on this PC (SentAt empty) and go with the next cycle.
+        /// </summary>
+        private void SendOperatorActions(CmcWebClient web, CancellationToken ct)
+        {
+            List<OperatorActionItem> due;
+            try { due = OperatorLog.GetUnsent(100); }
+            catch (Exception) { return; }   // script 024 not installed yet
+            if (due.Count == 0) return;
+
+            try
+            {
+                List<bool> handled = web.PostOperatorActionsAsync(due, ct).GetAwaiter().GetResult();
+                OperatorLog.MarkSent(due.Where((a, i) => handled[i]).Select(a => a.ActionId));
+                OperatorLog.MarkFailed(due.Where((a, i) => !handled[i]).Select(a => a.ActionId), "The web service could not store it yet.");
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (CmcWebException ex)
+            {
+                try { OperatorLog.MarkFailed(due.Select(a => a.ActionId), ex.Message); } catch (Exception) { }
+            }
+        }
+
         private void MarkLogiwaErrors(SQLManager sql, CmcWebClient web, CancellationToken ct)
         {
             if (DateTime.UtcNow - _lastErrorCheck < TimeSpan.FromMinutes(2)) return;

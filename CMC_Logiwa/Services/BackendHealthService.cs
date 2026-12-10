@@ -117,7 +117,9 @@ namespace CMC_Logiwa.Services
                 try
                 {
                     await Task.Delay(MinGap, ct).ConfigureAwait(false);
-                    await _wake.WaitAsync(_interval - MinGap, ct).ConfigureAwait(false);
+                    // While a problem is showing, look again soon so the red bar clears shortly after the web VM is back.
+                    TimeSpan wait = _previous.Count > 0 ? TimeSpan.FromSeconds(30) : _interval;
+                    await _wake.WaitAsync(wait > MinGap ? wait - MinGap : TimeSpan.Zero, ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) { return; }
             }

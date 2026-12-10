@@ -1,0 +1,34 @@
+<UserControl x:Class="CMC_Logiwa.OrderHistoryPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <!-- An order in error: the error comes first, in red. -->
+        <Border x:Name="errorCard" BorderBrush="{StaticResource DangerBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,0,0,8" Visibility="Collapsed">
+            <TextBlock x:Name="txtError" Foreground="{StaticResource DangerBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        </Border>
+
+        <!-- No error: progress and the Logiwa status come first. -->
+        <TextBlock x:Name="txtProgress" FontSize="13" TextWrapping="Wrap" Visibility="Collapsed" />
+        <TextBlock x:Name="txtStatus" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,2,0,0" Visibility="Collapsed" />
+        <TextBlock x:Name="txtNote" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+
+        <ListBox x:Name="lst" MaxHeight="170" Margin="0,8,0,0" BorderThickness="0" Background="Transparent"
+                 FontFamily="{StaticResource MonoFont}" FontSize="13" Visibility="Collapsed"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="210" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding WhenText}" Foreground="{StaticResource MutedBrush}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Who}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Text="{Binding Text}" TextWrapping="Wrap" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </StackPanel>
+</UserControl>
