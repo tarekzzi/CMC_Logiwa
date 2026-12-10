@@ -9,7 +9,7 @@ so DEV and PRO can never drift apart. Run it on the packing PC (or any PC that c
   powershell -ExecutionPolicy Bypass -File .\Install-LocalDb.ps1 -Environment PRO -VerifyOnly       (changes nothing, just checks)
 
 What it does, in this order (every script is safe to re-run; nothing is deleted):
-  001 schema (creates the database), 000 app login (asks for the password, never written to disk), 002 .. 023 procedures and tables,
+  001 schema (creates the database), 000 app login (asks for the password, never written to disk), 002 .. 026 procedures and tables (025 = read-only login of the AI question box, asks for its own password),
   events-data.sql (machine event texts, only when the Events table is empty), then a check that every procedure exists and the app login can run them.
 A new script (009, ...) only has to be added to $Scripts below.
 #>
@@ -28,6 +28,7 @@ $dir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $envLower = $Environment.ToLower()
 $db       = "Local_CMC_Logiwa_$Environment"
 $login    = "CMC_Logiwa_app_$envLower"
+$aiLogin  = "CMC_Logiwa_ai_$envLower"      # read-only login of the AI question box (025)
 
 # The order matters: the login script needs the database that 001 creates.
 $Scripts = @(
@@ -54,14 +55,16 @@ $Scripts = @(
     '020_released_history_dev.sql',
     '021_paging_dev.sql',
     '022_carton_report_dev.sql',
-    '023_logiwa_errors_dev.sql'
+    '023_logiwa_errors_dev.sql',
+    '025_ai_login_dev.sql',
+    '026_ai_views_dev.sql'
 )
 $EventsFile = 'events-data.sql'
 $Placeholder = 'CHANGE_ME_BEFORE_RUNNING'
 
 function ConvertTo-Environment([string]$text) {
-    $t = $text -replace 'Local_CMC_Logiwa_DEV', $db -replace 'CMC_Logiwa_app_dev', $login -replace '\(DEV\)', "($Environment)"
-    if ($Environment -ne 'DEV' -and $t -match 'Local_CMC_Logiwa_DEV|CMC_Logiwa_app_dev') {
+    $t = $text -replace 'Local_CMC_Logiwa_DEV', $db -replace 'CMC_Logiwa_app_dev', $login -replace 'CMC_Logiwa_ai_dev', $aiLogin -replace '\(DEV\)', "($Environment)"
+    if ($Environment -ne 'DEV' -and $t -match 'Local_CMC_Logiwa_DEV|CMC_Logiwa_app_dev|CMC_Logiwa_ai_dev') {
         throw "A DEV name is still in the converted script: the installer would touch the DEV database. Stopped."
     }
     return $t
@@ -180,6 +183,12 @@ function Show-Verification {
     if ($canRun -eq 1) { Write-Host "   $login can run the procedures." -ForegroundColor Green }
     else { Write-Host "   $login cannot run the procedures (login or permissions missing)." -ForegroundColor Red; $ok = $false }
 
+    # The AI question box login must read the approved views and nothing else.
+    $aiRead  = Get-Scalar "USE [$db]; EXECUTE AS USER = N'$aiLogin'; SELECT HAS_PERMS_BY_NAME(N'ai.Boxes', N'OBJECT', N'SELECT'); REVERT;"
+    $aiOther = Get-Scalar "USE [$db]; EXECUTE AS USER = N'$aiLogin'; SELECT HAS_PERMS_BY_NAME(N'dbo.PackJob', N'OBJECT', N'SELECT') + HAS_PERMS_BY_NAME(N'dbo.PackJob', N'OBJECT', N'UPDATE') + HAS_PERMS_BY_NAME(N'dbo.sp_Dashboard_Counts', N'OBJECT', N'EXECUTE'); REVERT;"
+    if ($aiRead -eq 1 -and $aiOther -eq 0) { Write-Host "   $aiLogin reads schema ai only (no tables, no procedures)." -ForegroundColor Green }
+    else { Write-Host "   $aiLogin rights are wrong (read ai views: $aiRead, other rights: $aiOther). It must read ai only." -ForegroundColor Red; $ok = $false }
+
     $cmd = $conn.CreateCommand()
     $cmd.CommandText = "SELECT MachineId, IpAddress, Port, AutoReconnect FROM [$db].dbo.MachineSettings WHERE Id = 1"
     $r = $cmd.ExecuteReader()
@@ -206,15 +215,16 @@ if ($Environment -eq 'PRO') {
 foreach ($name in $Scripts) {
     $text = ConvertTo-Environment (Read-Source $name)
 
-    if ($name -like '000_*') {
-        # The app login password is typed here, kept in memory only and put into the script text just before it runs.
-        $exists = Get-Scalar "SELECT SUSER_ID(N'$login')"
+    if ($name -like '000_*' -or $name -like '025_*') {
+        # The login password is typed here, kept in memory only and put into the script text just before it runs.
+        $loginName = if ($name -like '025_*') { $aiLogin } else { $login }
+        $exists = Get-Scalar "SELECT SUSER_ID(N'$loginName')"
         if ($null -ne $exists -and $exists -isnot [DBNull]) {
-            Write-Host "   login $login already exists: its password is left as it is"
+            Write-Host "   login $loginName already exists: its password is left as it is"
             $password = 'unused-because-the-login-exists-0000'
         } else {
             while ($true) {
-                $p1 = ConvertTo-Plain (Read-Host "Password for the new SQL login $login (at least 12 characters)" -AsSecureString)
+                $p1 = ConvertTo-Plain (Read-Host "Password for the new SQL login $loginName (at least 12 characters)" -AsSecureString)
                 $p2 = ConvertTo-Plain (Read-Host 'Password again' -AsSecureString)
                 if ($p1 -ne $p2) { Write-Host 'The two passwords differ.' -ForegroundColor Red; continue }
                 if ($p1.Length -lt 12) { Write-Host 'Use at least 12 characters.' -ForegroundColor Red; continue }

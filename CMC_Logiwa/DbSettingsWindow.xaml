@@ -33,6 +33,11 @@
                 <TextBlock x:Name="lblPasswordHint" Style="{StaticResource MutedText}" Margin="0,0,0,12"
                            Text="Leave blank to keep the saved password." Visibility="Collapsed" />
 
+                <Label Content="Ask tab: read-only login password (CMC_Logiwa_ai)" Target="{Binding ElementName=txtAiPassword}" />
+                <PasswordBox x:Name="txtAiPassword" Margin="0,0,0,4" />
+                <TextBlock x:Name="lblAiHint" Style="{StaticResource MutedText}" Margin="0,0,0,12" TextWrapping="Wrap"
+                           Text="Optional. The password of the read-only login CMC_Logiwa_ai_dev / _pro (it reads the approved ai views only). Leave blank to keep the saved one; empty = the Ask tab is off." />
+
                 <TextBlock Text="Web service (labels from Logiwa)" FontWeight="SemiBold" Margin="0,8,0,2" />
                 <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,10"
                            Text="Where this PC gets its orders and labels. Leave both empty to run without it." />

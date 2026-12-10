@@ -29,12 +29,34 @@ namespace CMC_Logiwa.Services
         public string WebServiceUrl { get; set; }
         public string ApiKey { get; set; }
 
+        /// <summary>The read-only SQL login of the Ask tab (it can read the schema ai only). Empty password = the Ask tab is off on this PC.</summary>
+        public string AiUser { get; set; }
+        public string AiPassword { get; set; }
+
+        public bool HasAi => !string.IsNullOrWhiteSpace(AiPassword);
+
+        public static string DefaultAiUser(string env) => env == Pro ? "CMC_Logiwa_ai_pro" : "CMC_Logiwa_ai_dev";
+
         public bool HasWebService => !string.IsNullOrWhiteSpace(WebServiceUrl) && !string.IsNullOrWhiteSpace(ApiKey);
 
         public static string DefaultWebServiceUrl(string env) => env == Pro ? "https://logiwacmc.fulfilmentaustralia.com.au" : "https://logiwacmcdev.fulfilmentaustralia.com.au";
 
         public static string DefaultDatabase(string env) => env == Pro ? "Local_CMC_Logiwa_PRO" : "Local_CMC_Logiwa_DEV";
         public static string DefaultUser(string env) => env == Pro ? "CMC_Logiwa_app_pro" : "CMC_Logiwa_app_dev";
+
+        /// <summary>Connection of the Ask tab: the read-only login, never the app login.</summary>
+        public string BuildAiConnectionString()
+        {
+            return new SqlConnectionStringBuilder
+            {
+                DataSource = Server,
+                InitialCatalog = Database,
+                UserID = string.IsNullOrWhiteSpace(AiUser) ? DefaultAiUser(EnvironmentName) : AiUser,
+                Password = AiPassword,
+                ConnectTimeout = 15,
+                ApplicationName = "CMC_Logiwa_Ask"
+            }.ConnectionString;
+        }
 
         public string BuildConnectionString()
         {

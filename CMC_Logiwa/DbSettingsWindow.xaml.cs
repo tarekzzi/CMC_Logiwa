@@ -49,6 +49,7 @@ namespace CMC_Logiwa
             txtWebUrl.Text = _existing != null ? _existing.WebServiceUrl ?? "" : DbSettings.DefaultWebServiceUrl(env);
             txtPassword.Clear();
             txtApiKey.Clear();
+            txtAiPassword.Clear();
             lblPasswordHint.Visibility = _existing != null ? Visibility.Visible : Visibility.Collapsed;
             lblApiKeyHint.Visibility = !string.IsNullOrEmpty(_existing?.ApiKey) ? Visibility.Visible : Visibility.Collapsed;
             _saveAnywayOffered = false;
@@ -88,6 +89,8 @@ namespace CMC_Logiwa
             if (apiKey.Length == 0 && _existing != null)
                 apiKey = _existing.ApiKey ?? "";
             settings.ApiKey = apiKey;
+            settings.AiUser = DbSettings.DefaultAiUser(settings.EnvironmentName);
+            settings.AiPassword = txtAiPassword.Password.Length > 0 ? txtAiPassword.Password : (_existing?.AiPassword ?? "");
 
             if (settings.Server.Length == 0 || settings.Database.Length == 0 ||
                 settings.User.Length == 0 || string.IsNullOrEmpty(settings.Password))
@@ -198,6 +201,7 @@ namespace CMC_Logiwa
             txtPassword.IsEnabled = !busy;
             txtWebUrl.IsEnabled = !busy;
             txtApiKey.IsEnabled = !busy;
+            txtAiPassword.IsEnabled = !busy;
             btnSave.IsEnabled = !busy;
             btnCancel.IsEnabled = !busy;
         }

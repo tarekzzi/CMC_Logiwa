@@ -176,6 +176,28 @@ namespace CMC_Logiwa.Services
     }
 
     /// <summary>Thrown for any non-success answer or network failure. The message never contains the API key or label data.</summary>
+    public sealed class AiViewInfo
+    {
+        public string Name { get; set; }
+        public string Description { get; set; }
+        public List<AiColumnInfo> Columns { get; set; } = new List<AiColumnInfo>();
+    }
+
+    public sealed class AiColumnInfo
+    {
+        public string Name { get; set; }
+        public string Type { get; set; }
+        public string Description { get; set; }
+    }
+
+    public sealed class AskReply
+    {
+        public bool Ok { get; set; }
+        public string Sql { get; set; }
+        public string Explanation { get; set; }
+        public string Message { get; set; }
+    }
+
     public sealed class CmcWebException : Exception
     {
         /// <summary>True when the web service could not be reached at all (network error or timeout), as opposed to answering with an error for this one call.</summary>
@@ -394,6 +416,39 @@ namespace CMC_Logiwa.Services
         /// Asks the web VM for the Logiwa status of orders (at most 50 per call). Orders the web VM cannot answer for
         /// come back as "unknown" or "error": the caller must leave those as they are.
         /// </summary>
+        /// <summary>
+        /// POST /api/cmc/ask: the typed question plus the descriptions of the approved views (never data). The web VM returns ONE checked SELECT
+        /// (or says why not). The PC runs it itself under the read-only login.
+        /// </summary>
+        public async Task<AskReply> AskAsync(string question, IEnumerable<AiViewInfo> views, CancellationToken ct)
+        {
+            string json = JsonConvert.SerializeObject(new { question = question, views = views });
+            try
+            {
+                using (var content = new StringContent(json, Encoding.UTF8, "application/json"))
+                using (var resp = await _http.PostAsync("api/cmc/ask", content, ct).ConfigureAwait(false))
+                {
+                    string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    JObject o = null;
+                    try { o = JObject.Parse(body); } catch (JsonException) { }
+                    string message = o?.Value<string>("message");
+                    if (resp.StatusCode == HttpStatusCode.OK && o != null)
+                        return new AskReply
+                        {
+                            Ok = o.Value<bool?>("ok") ?? false,
+                            Sql = o.Value<string>("sql"),
+                            Explanation = o.Value<string>("explanation"),
+                            Message = message
+                        };
+                    if (!string.IsNullOrEmpty(message)) return new AskReply { Ok = false, Message = message };
+                    throw new CmcWebException(Describe(resp.StatusCode));
+                }
+            }
+            catch (CmcWebException) { throw; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) { throw new CmcWebException("Cannot reach the web service: " + ex.Message, ex, unreachable: true); }
+        }
+
         public async Task<List<OrderStatusItem>> GetOrderStatusAsync(IEnumerable<string> shipmentIdentifiers, CancellationToken ct)
         {
             string json = JsonConvert.SerializeObject(new { shipmentIdentifiers = shipmentIdentifiers.ToArray() });

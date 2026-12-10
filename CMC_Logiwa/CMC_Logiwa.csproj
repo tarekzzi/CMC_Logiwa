@@ -143,6 +143,10 @@
     <Compile Include="ErrorsView.xaml.cs">
       <DependentUpon>ErrorsView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="AskView.xaml.cs">
+      <DependentUpon>AskView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Services\AskData.cs" />
     <Compile Include="EndOfDayView.xaml.cs">
       <DependentUpon>EndOfDayView.xaml</DependentUpon>
     </Compile>
@@ -244,6 +248,10 @@
     <Page Include="ErrorsView.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
+    </Page>
+    <Page Include="AskView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="EndOfDayView.xaml">
       <Generator>MSBuild:Compile</Generator>
